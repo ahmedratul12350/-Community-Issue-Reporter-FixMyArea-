@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "763950172966",
+    "project_id": "community-issue-reporter-4587f",
+    "storage_bucket": "community-issue-reporter-4587f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:763950172966:android:dbf052e6fbfd7b84fdcfe7",
+        "android_client_info": {
+          "package_name": "com.fixmyarea.fix_my_area"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC3qgIHbikrMQ3IeTH1YyhmcDU5ZfpIn-E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

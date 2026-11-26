@@ -1,0 +1,273 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isOwner(issueId) {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/issues/$(issueId)/private/owner) &&
+        get(/databases/$(database)/documents/issues/$(issueId)/private/owner).data.reporterId
+          == request.auth.uid;
+    }
+    function ownsAfterCreate(issueId) {
+      return signedIn() &&
+        getAfter(/databases/$(database)/documents/issues/$(issueId)/private/owner)
+          .data.reporterId == request.auth.uid;
+    }
+    function validStatus(value) {
+      return value in ['reported', 'acknowledged', 'inProgress', 'resolved', 'rejected'];
+    }
+
+    match /users/{userId} {
+      allow create: if signedIn() && request.auth.uid == userId &&
+        request.resource.data.keys().hasOnly(['name', 'email', 'area', 'createdAt']) &&
+        request.resource.data.name is string &&
+        request.resource.data.email == request.auth.token.email;
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow update: if signedIn() && request.auth.uid == userId &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'area']);
+      allow delete: if false;
+
+      match /issueViews/{issueId} {
+        allow read: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn() &&
+          request.auth.uid == userId &&
+          request.resource.data.keys().hasOnly(['statusChangedAt']) &&
+          request.resource.data.statusChangedAt is timestamp;
+        allow delete: if false;
+      }
+    }
+
+    match /admins/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    match /areas/{areaId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /issues/{issueId} {
+      allow read: if signedIn() &&
+        (resource.data.duplicateOf == '' || isAdmin());
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly([
+          'title', 'description', 'category', 'areaId', 'areaName', 'landmark',
+          'reporterName', 'isAnonymous', 'status', 'priority', 'upvoteCount',
+          'commentCount', 'duplicateOf', 'createdAt', 'updatedAt', 'resolvedAt',
+          'lastCommentId', 'lastTimelineId', 'statusChangedAt'
+        ]) &&
+        request.resource.data.status == 'reported' &&
+        request.resource.data.priority == 'medium' &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() > 0 &&
+        request.resource.data.description is string &&
+        request.resource.data.description.size() > 0 &&
+        request.resource.data.category in
+          ['Road', 'Lighting', 'Waste', 'Water', 'Safety', 'Other'] &&
+        request.resource.data.areaId is string &&
+        request.resource.data.areaName is string &&
+        request.resource.data.upvoteCount == 0 &&
+        request.resource.data.commentCount == 0 &&
+        request.resource.data.duplicateOf == '' &&
+        request.resource.data.isAnonymous is bool &&
+        request.resource.data.statusChangedAt is timestamp &&
+        (request.resource.data.isAnonymous
+          ? request.resource.data.reporterName == ''
+          : request.resource.data.reporterName ==
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name) &&
+        ownsAfterCreate(issueId);
+      allow update: if signedIn() && (
+        (
+          isOwner(issueId) &&
+          resource.data.status == 'reported' &&
+          request.resource.data.status == 'reported' &&
+          request.resource.data.title is string &&
+          request.resource.data.title.size() > 0 &&
+          request.resource.data.description is string &&
+          request.resource.data.description.size() > 0 &&
+          request.resource.data.category in
+            ['Road', 'Lighting', 'Waste', 'Water', 'Safety', 'Other'] &&
+          request.resource.data.isAnonymous is bool &&
+          (request.resource.data.isAnonymous
+            ? request.resource.data.reporterName == ''
+            : request.resource.data.reporterName ==
+                get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name) &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'title', 'description', 'category', 'areaId', 'areaName',
+              'landmark', 'reporterName', 'isAnonymous', 'updatedAt'
+            ])
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['upvoteCount']) &&
+          (
+            (
+              request.resource.data.upvoteCount == resource.data.upvoteCount + 1 &&
+              !exists(/databases/$(database)/documents/issues/$(issueId)/votes/$(request.auth.uid)) &&
+              existsAfter(/databases/$(database)/documents/issues/$(issueId)/votes/$(request.auth.uid)) &&
+              getAfter(/databases/$(database)/documents/issues/$(issueId)/votes/$(request.auth.uid)).data.userId
+                == request.auth.uid
+            ) ||
+            (
+              request.resource.data.upvoteCount == resource.data.upvoteCount - 1 &&
+              resource.data.upvoteCount > 0 &&
+              exists(/databases/$(database)/documents/issues/$(issueId)/votes/$(request.auth.uid)) &&
+              !existsAfter(/databases/$(database)/documents/issues/$(issueId)/votes/$(request.auth.uid))
+            )
+          )
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['commentCount', 'updatedAt', 'lastCommentId']) &&
+          request.resource.data.commentCount == resource.data.commentCount + 1 &&
+          !exists(/databases/$(database)/documents/issues/$(issueId)/comments/$(request.resource.data.lastCommentId)) &&
+          existsAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(request.resource.data.lastCommentId)) &&
+          (
+            getAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(request.resource.data.lastCommentId)).data.authorId
+              == request.auth.uid ||
+            (
+              getAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(request.resource.data.lastCommentId)).data.authorId == '' &&
+              getAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(request.resource.data.lastCommentId)).data.authorName == 'Anonymous' &&
+              resource.data.isAnonymous == true &&
+              get(/databases/$(database)/documents/issues/$(issueId)/private/owner).data.reporterId
+                == request.auth.uid
+            )
+          )
+        ) ||
+        (
+          isAdmin() &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'priority', 'updatedAt', 'resolvedAt',
+              'duplicateOf', 'lastTimelineId', 'statusChangedAt']) &&
+          validStatus(request.resource.data.status) &&
+          request.resource.data.priority in ['low', 'medium', 'high'] &&
+          request.resource.data.duplicateOf is string &&
+          request.resource.data.duplicateOf != issueId &&
+          (
+            request.resource.data.duplicateOf == '' ||
+            (exists(/databases/$(database)/documents/issues/$(request.resource.data.duplicateOf)) &&
+              get(/databases/$(database)/documents/issues/$(request.resource.data.duplicateOf)).data.duplicateOf == '')
+          ) &&
+          (
+            request.resource.data.status == resource.data.status ||
+            (
+              request.resource.data.statusChangedAt is timestamp &&
+              request.resource.data.lastTimelineId is string &&
+              !exists(/databases/$(database)/documents/issues/$(issueId)/timeline/$(request.resource.data.lastTimelineId)) &&
+              existsAfter(/databases/$(database)/documents/issues/$(issueId)/timeline/$(request.resource.data.lastTimelineId)) &&
+              getAfter(/databases/$(database)/documents/issues/$(issueId)/timeline/$(request.resource.data.lastTimelineId)).data.status
+                == request.resource.data.status &&
+              getAfter(/databases/$(database)/documents/issues/$(issueId)/timeline/$(request.resource.data.lastTimelineId)).data.actorId
+                == request.auth.uid &&
+              getAfter(/databases/$(database)/documents/issues/$(issueId)/timeline/$(request.resource.data.lastTimelineId)).data.note
+                is string &&
+              getAfter(/databases/$(database)/documents/issues/$(issueId)/timeline/$(request.resource.data.lastTimelineId)).data.note.size() > 0
+            )
+          )
+        )
+      );
+      allow delete: if isOwner(issueId) && resource.data.status == 'reported';
+
+      match /private/{privateId} {
+        allow read: if signedIn() &&
+          request.auth.uid == resource.data.reporterId;
+        allow create: if signedIn() && privateId == 'owner' &&
+          request.resource.data.keys().hasOnly(['reporterId']) &&
+          request.resource.data.reporterId == request.auth.uid &&
+          !exists(/databases/$(database)/documents/issues/$(issueId)) &&
+          getAfter(/databases/$(database)/documents/issues/$(issueId)).data.status
+            == 'reported';
+        allow update: if false;
+        allow delete: if isOwner(issueId) &&
+          get(/databases/$(database)/documents/issues/$(issueId)).data.status
+            == 'reported';
+      }
+
+      match /votes/{userId} {
+        allow get: if signedIn() && request.auth.uid == userId;
+        allow list: if signedIn() &&
+          resource.data.userId == request.auth.uid;
+        allow create: if signedIn() && request.auth.uid == userId &&
+          request.resource.data.keys().hasOnly(['createdAt', 'userId']) &&
+          request.resource.data.userId == request.auth.uid &&
+          exists(/databases/$(database)/documents/issues/$(issueId)) &&
+          get(/databases/$(database)/documents/issues/$(issueId)).data.duplicateOf == '' &&
+          getAfter(/databases/$(database)/documents/issues/$(issueId)).data.upvoteCount
+            == get(/databases/$(database)/documents/issues/$(issueId)).data.upvoteCount + 1;
+        allow delete: if signedIn() && request.auth.uid == userId &&
+          exists(/databases/$(database)/documents/issues/$(issueId)) &&
+          getAfter(/databases/$(database)/documents/issues/$(issueId)).data.upvoteCount
+            == get(/databases/$(database)/documents/issues/$(issueId)).data.upvoteCount - 1;
+        allow update: if false;
+      }
+
+      match /timeline/{entryId} {
+        allow read: if signedIn() &&
+          exists(/databases/$(database)/documents/issues/$(issueId));
+        allow create: if ((isAdmin() &&
+          request.resource.data.actorId == request.auth.uid &&
+          request.resource.data.actorName ==
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name &&
+          request.resource.data.note is string &&
+          request.resource.data.note.size() > 0) ||
+          (request.resource.data.status == 'reported' &&
+            request.resource.data.actorId ==
+              (getAfter(/databases/$(database)/documents/issues/$(issueId)).data.isAnonymous
+                ? ''
+                : request.auth.uid) &&
+            request.resource.data.note == 'Issue reported' &&
+            request.resource.data.actorName ==
+              (getAfter(/databases/$(database)/documents/issues/$(issueId)).data.isAnonymous
+                ? 'Anonymous'
+                : get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name) &&
+            ownsAfterCreate(issueId))) &&
+          request.resource.data.keys().hasOnly([
+            'status', 'note', 'actorId', 'actorName', 'createdAt'
+          ]) &&
+          validStatus(request.resource.data.status);
+        allow update, delete: if false;
+      }
+
+      match /comments/{commentId} {
+        allow read: if signedIn() &&
+          exists(/databases/$(database)/documents/issues/$(issueId));
+        allow create: if signedIn() &&
+          exists(/databases/$(database)/documents/issues/$(issueId)) &&
+          get(/databases/$(database)/documents/issues/$(issueId)).data.duplicateOf == '' &&
+          request.resource.data.keys().hasOnly([
+            'authorId', 'authorName', 'isAdmin', 'text', 'createdAt',
+            'reopenRequested'
+          ]) &&
+          ((request.resource.data.authorId == request.auth.uid &&
+              request.resource.data.authorName ==
+                get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name) ||
+            (request.resource.data.authorId == '' &&
+              request.resource.data.authorName == 'Anonymous' &&
+              get(/databases/$(database)/documents/issues/$(issueId)).data.isAnonymous == true &&
+              get(/databases/$(database)/documents/issues/$(issueId)/private/owner).data.reporterId
+                == request.auth.uid)) &&
+          request.resource.data.isAdmin == isAdmin() &&
+          request.resource.data.text is string &&
+          request.resource.data.text.size() > 0 &&
+          request.resource.data.reopenRequested is bool &&
+          getAfter(/databases/$(database)/documents/issues/$(issueId)).data.commentCount
+            == get(/databases/$(database)/documents/issues/$(issueId)).data.commentCount + 1 &&
+          getAfter(/databases/$(database)/documents/issues/$(issueId)).data.lastCommentId
+            == commentId &&
+          (!request.resource.data.reopenRequested ||
+            get(/databases/$(database)/documents/issues/$(issueId)).data.status
+              == 'resolved');
+        allow update, delete: if false;
+      }
+    }
+  }
+}

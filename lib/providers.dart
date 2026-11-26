@@ -1,0 +1,538 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
+import 'models.dart';
+
+class AuthProvider extends ChangeNotifier {
+  AuthProvider(this._auth, this._db) {
+    _subscription = _auth.authStateChanges().listen((user) async {
+      _user = user;
+      _isAdmin = false;
+      final userId = user?.uid;
+      final isAdmin = userId == null
+          ? false
+          : (await _db.collection('admins').doc(userId).get()).exists;
+      if (_user?.uid != userId) return;
+      _isAdmin = isAdmin;
+      notifyListeners();
+    });
+  }
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _db;
+  late final StreamSubscription<User?> _subscription;
+  User? _user;
+  bool _isAdmin = false;
+  bool _busy = false;
+  String _name = 'Resident';
+  String _area = '';
+
+  User? get user => _user;
+  bool get isAdmin => _isAdmin;
+  bool get busy => _busy;
+  String get name => _name;
+  String get area => _area;
+  String get userId => _user?.uid ?? '';
+
+  Future<void> loadProfile() async {
+    if (_user == null) return;
+    final snapshot = await _db.collection('users').doc(_user!.uid).get();
+    final data = snapshot.data();
+    _name = data?['name'] as String? ?? 'Resident';
+    _area = data?['area'] as String? ?? '';
+    notifyListeners();
+  }
+
+  Future<void> signIn(String email, String password) async {
+    _busy = true;
+    notifyListeners();
+    try {
+      await _auth.signInWithEmailAndPassword(email: email, password: password);
+      await loadProfile();
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> register(
+    String name,
+    String email,
+    String password,
+    String area,
+  ) async {
+    _busy = true;
+    notifyListeners();
+    try {
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      await _db.collection('users').doc(credential.user!.uid).set({
+        'name': name.trim(),
+        'email': credential.user!.email ?? email.trim(),
+        'area': area,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      _name = name.trim();
+      _area = area;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> signOut() => _auth.signOut();
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
+
+enum IssueSort { newest, updated, upvoted }
+
+class IssueProvider extends ChangeNotifier {
+  IssueProvider(this._db, this.auth) {
+    _subscription = _db
+        .collection('issues')
+        .where('duplicateOf', isEqualTo: '')
+        .snapshots()
+        .listen(
+          (snapshot) {
+            _issues = snapshot.docs
+                .map(Issue.fromSnapshot)
+                .where((issue) => issue.duplicateOf.isEmpty)
+                .toList();
+            loading = false;
+            _error = null;
+            notifyListeners();
+          },
+          onError: (Object error) {
+            loading = false;
+            _error = error.toString();
+            notifyListeners();
+          },
+        );
+  }
+
+  final FirebaseFirestore _db;
+  final AuthProvider auth;
+  late final StreamSubscription<QuerySnapshot<Map<String, dynamic>>>
+  _subscription;
+  List<Issue> _issues = [];
+  IssueSort sort = IssueSort.newest;
+  String? _error;
+  bool loading = true;
+  final Set<String> ownedIssueIds = {};
+  String statusFilter = 'All', categoryFilter = 'All', areaFilter = 'All';
+
+  List<Issue> get issues {
+    final result = _issues.where((issue) {
+      return (statusFilter == 'All' || issue.status == statusFilter) &&
+          (categoryFilter == 'All' || issue.category == categoryFilter) &&
+          (areaFilter == 'All' || issue.areaName == areaFilter);
+    }).toList();
+    switch (sort) {
+      case IssueSort.newest:
+        result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        break;
+      case IssueSort.updated:
+        result.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+        break;
+      case IssueSort.upvoted:
+        result.sort((a, b) => b.upvoteCount.compareTo(a.upvoteCount));
+        break;
+    }
+    return result;
+  }
+
+  String? get error => _error;
+  void setSort(IssueSort value) {
+    sort = value;
+    notifyListeners();
+  }
+
+  Future<void> loadOwnedIssueIds() async {
+    final userId = auth.userId;
+    if (userId.isEmpty) return;
+    ownedIssueIds.clear();
+    notifyListeners();
+    final snapshots = await _db
+        .collectionGroup('private')
+        .where('reporterId', isEqualTo: userId)
+        .get();
+    if (auth.userId != userId) return;
+    ownedIssueIds
+      ..clear()
+      ..addAll(
+        snapshots.docs
+            .where((doc) => doc.id == 'owner')
+            .map((doc) => doc.reference.parent.parent!.id),
+      );
+    notifyListeners();
+  }
+
+  List<Issue> similarIssues(String category, String area) => _issues
+      .where(
+        (issue) =>
+            issue.category == category &&
+            issue.areaId == area &&
+            !['resolved', 'rejected'].contains(issue.status),
+      )
+      .toList();
+
+  void setFilters({String? status, String? category, String? area}) {
+    if (status != null) statusFilter = status;
+    if (category != null) categoryFilter = category;
+    if (area != null) areaFilter = area;
+    notifyListeners();
+  }
+
+  void resetFilters() {
+    statusFilter = categoryFilter = areaFilter = 'All';
+    notifyListeners();
+  }
+
+  Future<String> createIssue({
+    required String title,
+    required String description,
+    required String category,
+    required Area area,
+    required String landmark,
+    required bool anonymous,
+  }) async {
+    final user = auth.user!;
+    final ref = _db.collection('issues').doc();
+    final batch = _db.batch();
+    final timelineRef = ref.collection('timeline').doc();
+    batch.set(ref, {
+      'title': title.trim(),
+      'description': description.trim(),
+      'category': category,
+      'areaId': area.id,
+      'areaName': area.name,
+      'landmark': landmark.trim(),
+      'reporterName': anonymous ? '' : auth.name,
+      'isAnonymous': anonymous,
+      'status': 'reported',
+      'priority': 'medium',
+      'upvoteCount': 0,
+      'commentCount': 0,
+      'duplicateOf': '',
+      'lastCommentId': '',
+      'lastTimelineId': timelineRef.id,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+      'statusChangedAt': FieldValue.serverTimestamp(),
+      'resolvedAt': null,
+    });
+    batch.set(ref.collection('private').doc('owner'), {'reporterId': user.uid});
+    batch.set(
+      _db
+          .collection('users')
+          .doc(user.uid)
+          .collection('issueViews')
+          .doc(ref.id),
+      {'statusChangedAt': FieldValue.serverTimestamp()},
+    );
+    batch.set(timelineRef, {
+      'status': 'reported',
+      'note': 'Issue reported',
+      'actorId': anonymous ? '' : user.uid,
+      'actorName': anonymous ? 'Anonymous' : auth.name,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+    ownedIssueIds.add(ref.id);
+    notifyListeners();
+    return ref.id;
+  }
+
+  Future<void> editIssue(Issue issue, Map<String, Object?> changes) async {
+    final ref = _db.collection('issues').doc(issue.id);
+    await _db.runTransaction((transaction) async {
+      final current = await transaction.get(ref);
+      if (current.data()?['status'] != 'reported') {
+        throw StateError('This issue can only be edited while Reported.');
+      }
+      transaction.update(ref, {
+        ...changes,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> deleteIssue(Issue issue) async {
+    final ref = _db.collection('issues').doc(issue.id);
+    await _db.runTransaction((transaction) async {
+      final current = await transaction.get(ref);
+      if (current.data()?['status'] != 'reported') {
+        throw StateError('This issue can only be deleted while Reported.');
+      }
+      transaction.delete(ref.collection('private').doc('owner'));
+      transaction.delete(ref);
+    });
+    ownedIssueIds.remove(issue.id);
+    notifyListeners();
+  }
+
+  Future<void> markStatusViewed(Issue issue) async {
+    final userId = auth.userId;
+    if (userId.isEmpty) return;
+    await _db
+        .collection('users')
+        .doc(userId)
+        .collection('issueViews')
+        .doc(issue.id)
+        .set({'statusChangedAt': Timestamp.fromDate(issue.statusChangedAt)});
+  }
+
+  Future<bool> hasUnreadStatus(Issue issue) async {
+    final userId = auth.userId;
+    if (userId.isEmpty) return false;
+    final snapshot = await _db
+        .collection('users')
+        .doc(userId)
+        .collection('issueViews')
+        .doc(issue.id)
+        .get();
+    final viewed = snapshot.data()?['statusChangedAt'] as Timestamp?;
+    return viewed == null || issue.statusChangedAt.isAfter(viewed.toDate());
+  }
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
+
+class VoteProvider extends ChangeNotifier {
+  VoteProvider(this._db, this.auth);
+  final FirebaseFirestore _db;
+  final AuthProvider auth;
+  final Set<String> _voted = {};
+  int get votedCount => _voted.length;
+
+  bool hasVoted(String issueId) => _voted.contains(issueId);
+
+  Future<void> loadVotes() async {
+    final userId = auth.userId;
+    if (userId.isEmpty) return;
+    _voted.clear();
+    notifyListeners();
+    final snapshots = await _db
+        .collectionGroup('votes')
+        .where('userId', isEqualTo: userId)
+        .get();
+    if (auth.userId != userId) return;
+    _voted
+      ..clear()
+      ..addAll(snapshots.docs.map((doc) => doc.reference.parent.parent!.id));
+    notifyListeners();
+  }
+
+  Future<void> toggle(String issueId) async {
+    final userId = auth.user!.uid;
+    final issueRef = _db.collection('issues').doc(issueId);
+    final voteRef = issueRef.collection('votes').doc(userId);
+    await _db.runTransaction((transaction) async {
+      final vote = await transaction.get(voteRef);
+      final issue = await transaction.get(issueRef);
+      if (!issue.exists) throw StateError('This issue no longer exists.');
+      final count = (issue.data()?['upvoteCount'] as int?) ?? 0;
+      if (vote.exists) {
+        transaction.delete(voteRef);
+        transaction.update(issueRef, {
+          'upvoteCount': count > 0 ? count - 1 : 0,
+        });
+      } else {
+        transaction.set(voteRef, {
+          'userId': userId,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        transaction.update(issueRef, {'upvoteCount': count + 1});
+      }
+    });
+    if (!_voted.add(issueId)) _voted.remove(issueId);
+    notifyListeners();
+  }
+}
+
+class AdminProvider extends ChangeNotifier {
+  AdminProvider(this._db, this.auth);
+  final FirebaseFirestore _db;
+  final AuthProvider auth;
+  final Map<String, Future<int>> _statusCounts = {};
+  Future<double>? _averageResolution;
+
+  Stream<List<Issue>> get queue => _db
+      .collection('issues')
+      .where('status', whereIn: ['reported', 'acknowledged', 'inProgress'])
+      .where('duplicateOf', isEqualTo: '')
+      .snapshots()
+      .map((snapshot) => snapshot.docs.map(Issue.fromSnapshot).toList());
+
+  Future<void> updateStatus(Issue issue, String status, String note) async {
+    if (note.trim().isEmpty) throw ArgumentError('A status note is required.');
+    if (!issueStatuses.contains(status)) throw ArgumentError('Invalid status.');
+    final ref = _db.collection('issues').doc(issue.id);
+    final timelineRef = ref.collection('timeline').doc();
+    await _db.runTransaction((transaction) async {
+      final current = await transaction.get(ref);
+      if (!current.exists) throw StateError('This issue no longer exists.');
+      transaction.update(ref, {
+        'status': status,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'resolvedAt': status == 'resolved'
+            ? FieldValue.serverTimestamp()
+            : null,
+        'lastTimelineId': timelineRef.id,
+        'statusChangedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(timelineRef, {
+        'status': status,
+        'note': note.trim(),
+        'actorId': auth.user!.uid,
+        'actorName': auth.name,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+    _invalidateDashboard();
+  }
+
+  Future<void> setPriority(Issue issue, String priority) async {
+    if (!['low', 'medium', 'high'].contains(priority)) {
+      throw ArgumentError('Invalid priority.');
+    }
+    await _db.collection('issues').doc(issue.id).update({
+      'priority': priority,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> markDuplicate(Issue issue, String mainIssueId) async {
+    if (issue.id == mainIssueId || mainIssueId.trim().isEmpty) {
+      throw ArgumentError('Select a different main issue.');
+    }
+    final mainIssue = await _db
+        .collection('issues')
+        .doc(mainIssueId.trim())
+        .get();
+    if (!mainIssue.exists || (mainIssue.data()?['duplicateOf'] ?? '') != '') {
+      throw ArgumentError('Select an existing, non-duplicate main issue.');
+    }
+    await _db.collection('issues').doc(issue.id).update({
+      'duplicateOf': mainIssueId.trim(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    _invalidateDashboard();
+  }
+
+  Future<int> countStatus(String status) {
+    return _statusCounts.putIfAbsent(status, () async {
+      final result = await _db
+          .collection('issues')
+          .where('status', isEqualTo: status)
+          .where('duplicateOf', isEqualTo: '')
+          .count()
+          .get();
+      return result.count ?? 0;
+    });
+  }
+
+  Future<double> averageResolutionDays() =>
+      _averageResolution ??= _calculateAverageResolutionDays();
+
+  Future<double> _calculateAverageResolutionDays() async {
+    final docs = await _db
+        .collection('issues')
+        .where('status', isEqualTo: 'resolved')
+        .where('duplicateOf', isEqualTo: '')
+        .get();
+    if (docs.docs.isEmpty) return 0;
+    var days = 0.0;
+    var resolvedCount = 0;
+    for (final doc in docs.docs) {
+      final data = doc.data();
+      final created = data['createdAt'] as Timestamp?;
+      final resolved = data['resolvedAt'] as Timestamp?;
+      if (created != null && resolved != null) {
+        days +=
+            resolved.toDate().difference(created.toDate()).inMinutes /
+            (60 * 24);
+        resolvedCount++;
+      }
+    }
+    return resolvedCount == 0 ? 0 : days / resolvedCount;
+  }
+
+  void _invalidateDashboard() {
+    _statusCounts.clear();
+    _averageResolution = null;
+  }
+}
+
+class CommentProvider extends ChangeNotifier {
+  CommentProvider(this._db, this.auth);
+  final FirebaseFirestore _db;
+  final AuthProvider auth;
+
+  Stream<List<IssueComment>> comments(String issueId) => _db
+      .collection('issues')
+      .doc(issueId)
+      .collection('comments')
+      .orderBy('createdAt')
+      .snapshots()
+      .map((snapshot) => snapshot.docs.map(IssueComment.fromSnapshot).toList());
+
+  Stream<List<Map<String, dynamic>>> timeline(String issueId) => _db
+      .collection('issues')
+      .doc(issueId)
+      .collection('timeline')
+      .orderBy('createdAt')
+      .snapshots()
+      .map((snapshot) => snapshot.docs.map((doc) => doc.data()).toList());
+
+  Future<void> addComment(
+    Issue issue,
+    String text, {
+    bool reopenRequested = false,
+    bool anonymousAuthor = false,
+  }) async {
+    final user = auth.user!;
+    if (anonymousAuthor && !issue.isAnonymous) {
+      throw ArgumentError('Only anonymous reports can use anonymous comments.');
+    }
+    final ref = _db.collection('issues').doc(issue.id);
+    if (issue.isAnonymous && !anonymousAuthor) {
+      try {
+        final owner = await ref.collection('private').doc('owner').get();
+        anonymousAuthor = owner.data()?['reporterId'] == user.uid;
+      } on FirebaseException catch (error) {
+        if (error.code != 'permission-denied') rethrow;
+      }
+    }
+    final batch = _db.batch();
+    final commentRef = ref.collection('comments').doc();
+    batch.set(commentRef, {
+      'authorId': anonymousAuthor ? '' : user.uid,
+      'authorName': anonymousAuthor ? 'Anonymous' : auth.name,
+      'isAdmin': auth.isAdmin,
+      'text': text.trim(),
+      'reopenRequested': reopenRequested,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(ref, {
+      'commentCount': FieldValue.increment(1),
+      'updatedAt': FieldValue.serverTimestamp(),
+      'lastCommentId': commentRef.id,
+    });
+    await batch.commit();
+  }
+}

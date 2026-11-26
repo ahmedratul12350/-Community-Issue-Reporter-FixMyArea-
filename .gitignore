@@ -1,0 +1,40 @@
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+coverage/
+.idea/
+*.iml
+.DS_Store
+
+# Local Firebase state and logs
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+
+# Local environment and server-side credentials
+.env
+.env.*
+!.env.example
+**/service-account*.json
+**/*-firebase-adminsdk-*.json
+application_default_credentials.json
+*.pem
+*.p12
+*.jks
+*.keystore
+
+# Android and iOS generated files
+android/.gradle/
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/local.properties
+android/key.properties
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Flutter/ephemeral/
+ios/Pods/
+ios/.symlinks/
+web/firebase-config.js
