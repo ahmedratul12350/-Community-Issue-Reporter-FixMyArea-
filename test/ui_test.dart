@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 void main() {
   testWidgets('Welcome scene paints animated character poses on a small phone',
       (tester) async {
-    for (final phase in [0.0, .25, .5, .75, 1.0]) {
+    for (final phase in [0.0, .25, .45, .5, .76, 1.0]) {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
             body: Center(
