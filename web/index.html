@@ -44,14 +44,26 @@
   <title>FixMyArea</title>
   <link rel="manifest" href="manifest.json">
   <style>
+    @font-face {
+      font-family: Poppins; font-style: normal; font-weight: 400;
+      font-display: swap;
+      src: url('assets/assets/fonts/Poppins-Regular.ttf') format('truetype');
+    }
+    @font-face {
+      font-family: Poppins; font-style: normal; font-weight: 700;
+      font-display: swap;
+      src: url('assets/assets/fonts/Poppins-Bold.ttf') format('truetype');
+    }
     html, body { margin: 0; background: #e3f2fd; }
     #startup {
       position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center;
       background: #e3f2fd; color: #172f42;
-      font-family: Arial, sans-serif;
+      font-family: Poppins, sans-serif;
     }
     #startup svg { width: min(65vw, 270px); height: auto; }
+    #startup .startup-logo { width: 88px; height: 88px; border-radius: 24px;
+      box-shadow: 0 12px 32px #305cc426; animation: bob 2.4s ease-in-out infinite; }
     #startup h1 { font-size: 28px; margin: 20px 0 10px; }
     #startup p { color: #546875; margin: 0; text-align: center; padding: 0 20px; }
     .issue-pin { animation: bob 1.8s ease-in-out infinite; }
@@ -62,12 +74,13 @@
     @keyframes bob { 50% { transform: translateY(-7px); } }
     @keyframes loading { from { transform: translateX(-100%); } to { transform: translateX(325%); } }
     @media (prefers-reduced-motion: reduce) {
-      .issue-pin, .startup-track::after { animation: none; }
+      .issue-pin, .startup-track::after, #startup .startup-logo { animation: none; }
     }
   </style>
 </head>
 <body>
   <div id="startup" role="status" aria-label="Loading FixMyArea">
+    <img class="startup-logo" src="icons/Icon-192.png" alt="" width="88" height="88">
     <svg viewBox="0 0 240 180" aria-hidden="true">
       <ellipse cx="120" cy="162" rx="105" ry="10" fill="#d4e2ec"/>
       <rect x="29" y="75" width="68" height="83" rx="4" fill="#bbdefb"/>

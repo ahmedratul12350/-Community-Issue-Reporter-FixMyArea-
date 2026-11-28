@@ -48,6 +48,17 @@ home menu, reporting form, profile, long report cards, and splash lifecycle.
 The menu keeps three columns on wide screens and uses two on narrow phones.
 These are automated widget checks, not a substitute for real-device testing.
 
+### Branding and motion
+
+- Original map-pin/house/check logo for Android (including adaptive icons), iOS,
+  web, and in-app headers. `tools/generate_app_icons.py` regenerates PNGs using Pillow.
+- Poppins Regular, Medium, SemiBold, and Bold are bundled locally under
+  `assets/fonts/`, with the SIL Open Font License included. No runtime font
+  download or system-font dependency for the app's Latin text.
+- Login and home illustrations animate gently. Menu cards have staggered entrances,
+  hover/press feedback, and primary buttons have press/loading transitions.
+  Motion follows the device's reduced-motion preference.
+
 ## Requirements
 
 - Flutter SDK with Dart 3.5 or later

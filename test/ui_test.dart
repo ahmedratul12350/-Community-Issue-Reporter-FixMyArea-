@@ -2,8 +2,71 @@ import 'package:fix_my_area/ui.dart';
 import 'package:fix_my_area/community_art.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 
 void main() {
+  testWidgets('Custom logo and Poppins weights are bundled offline',
+      (tester) async {
+    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      final font = await rootBundle.load('assets/fonts/Poppins-$weight.ttf');
+      expect(font.lengthInBytes, greaterThan(10000));
+    }
+    final logo = await rootBundle.load('assets/images/app_logo.png');
+    expect(logo.lengthInBytes, greaterThan(1000));
+    await tester.pumpWidget(MaterialApp(
+      theme: referenceTheme(),
+      home: const Scaffold(body: Center(child: AppBrand())),
+    ));
+    expect(find.text('FixMyArea'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Buttons animate on press without losing their action',
+      (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+          body: PressFeedback(
+              child: ElevatedButton(
+        onPressed: () => taps++,
+        child: const Text('Continue'),
+      ))),
+    ));
+    final gesture =
+        await tester.startGesture(tester.getCenter(find.text('Continue')));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, .96);
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(taps, 1);
+    expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
+  });
+
+  testWidgets('Artwork animates and respects reduced motion', (tester) async {
+    Widget app(bool reduced) => MaterialApp(
+            home: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduced),
+          child: const Scaffold(
+              body: SizedBox(
+            width: 300,
+            height: 250,
+            child: AnimatedCommunityArt(),
+          )),
+        ));
+    await tester.pumpWidget(app(false));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.widget<CommunityArt>(find.byType(CommunityArt)).progress,
+        greaterThan(0));
+    await tester.pumpWidget(app(true));
+    final progress =
+        tester.widget<CommunityArt>(find.byType(CommunityArt)).progress;
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<CommunityArt>(find.byType(CommunityArt)).progress,
+        progress);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Neighborhood splash animates then reveals the app',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
@@ -32,6 +95,7 @@ void main() {
 
   test('Theme uses the reference project colors and control sizing', () {
     final theme = referenceTheme();
+    expect(theme.textTheme.bodyMedium?.fontFamily, 'Poppins');
     expect(theme.scaffoldBackgroundColor, Colors.blue.shade50);
     expect(theme.appBarTheme.backgroundColor, Colors.blue.shade200);
     expect(theme.colorScheme,

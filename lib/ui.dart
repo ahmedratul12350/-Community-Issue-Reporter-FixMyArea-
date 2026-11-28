@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Visual styling adapted from the Academix reference project.
 ThemeData referenceTheme() => ThemeData(
+      fontFamily: 'Poppins',
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
         seedColor: Colors.blue.shade50,
@@ -18,27 +19,37 @@ ThemeData referenceTheme() => ThemeData(
         filled: true,
         fillColor: Colors.white,
         hintStyle: const TextStyle(color: Colors.grey),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFD0DFF0)),
+        ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Colors.blue, width: 2),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: Colors.blue.shade300,
-          foregroundColor: Colors.black,
+          backgroundColor: const Color(0xFF407BFF),
+          foregroundColor: Colors.white,
+          textStyle: const TextStyle(
+              fontFamily: 'Poppins', fontWeight: FontWeight.w600),
           padding: const EdgeInsets.symmetric(vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          animationDuration: const Duration(milliseconds: 180),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.blue.shade200,
-          foregroundColor: Colors.black,
+          backgroundColor: const Color(0xFF407BFF),
+          foregroundColor: Colors.white,
+          textStyle: const TextStyle(
+              fontFamily: 'Poppins', fontWeight: FontWeight.w600),
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          animationDuration: const Duration(milliseconds: 180),
         ),
       ),
       cardTheme: CardThemeData(
@@ -73,32 +84,135 @@ class MenuCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => PressFeedback(
+          child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(12),
-            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x142D5C91),
+                blurRadius: 20,
+                offset: Offset(0, 6),
+              )
+            ],
+            border: Border.all(color: const Color(0xFFE1EBF8)),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 38, color: color),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(icon, size: 32, color: color),
+              ),
               const SizedBox(height: 10),
               Text(
                 title,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.grey.shade800,
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
         ),
+      ));
+}
+
+/// Adds pointer and hover feedback without taking over the child's tap action.
+class PressFeedback extends StatefulWidget {
+  const PressFeedback({required this.child, super.key});
+  final Widget child;
+
+  @override
+  State<PressFeedback> createState() => _PressFeedbackState();
+}
+
+class _PressFeedbackState extends State<PressFeedback> {
+  bool _pressed = false, _hovered = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() {
+          _hovered = false;
+          _pressed = false;
+        }),
+        child: Listener(
+          onPointerDown: (_) => setState(() => _pressed = true),
+          onPointerUp: (_) => setState(() => _pressed = false),
+          onPointerCancel: (_) => setState(() => _pressed = false),
+          child: AnimatedScale(
+            scale: MediaQuery.disableAnimationsOf(context)
+                ? 1
+                : _pressed
+                    ? .96
+                    : _hovered
+                        ? 1.015
+                        : 1,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            child: widget.child,
+          ),
+        ),
+      );
+}
+
+class Entrance extends StatelessWidget {
+  const Entrance({required this.child, this.index = 0, super.key});
+  final Widget child;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 380 + index * 70),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+            offset: Offset(0, 18 * (1 - value)), child: child),
+      ),
+      child: child,
+    );
+  }
+}
+
+class AppBrand extends StatelessWidget {
+  const AppBrand({this.size = 36, this.fontSize = 23, super.key});
+  final double size, fontSize;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(size * .26),
+            child: Image.asset('assets/images/app_logo.png',
+                width: size, height: size, excludeFromSemantics: true),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+              child: Text('FixMyArea',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: fontSize,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -.7,
+                      color: const Color(0xFF173451)))),
+        ],
       );
 }
 
@@ -118,8 +232,11 @@ class CommunityMenuGrid extends StatelessWidget {
             crossAxisCount: columns,
             crossAxisSpacing: 15,
             mainAxisSpacing: 15,
-            childAspectRatio: textScale > 1.3 ? .85 : 1,
-            children: children,
+            childAspectRatio: textScale > 1.3 ? .75 : .93,
+            children: [
+              for (var i = 0; i < children.length; i++)
+                Entrance(index: i, child: children[i]),
+            ],
           );
         },
       );
@@ -161,11 +278,12 @@ class AboutContent extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          CircleAvatar(
-            radius: 55,
-            backgroundColor: Colors.blue.shade100,
-            child:
-                const Icon(Icons.location_city, size: 55, color: Colors.blue),
+          Center(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Image.asset('assets/images/app_logo.png',
+                  width: 100, height: 100),
+            ),
           ),
           const SizedBox(height: 15),
           const Text(

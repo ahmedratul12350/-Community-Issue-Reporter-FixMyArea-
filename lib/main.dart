@@ -110,14 +110,12 @@ class _AuthScreenState extends State<AuthScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Center(
-                        child: Text('🏘️ FixMyArea',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                            )),
-                      ),
+                      const Center(child: AppBrand(size: 48, fontSize: 28)),
+                      if (!_register) ...[
+                        const SizedBox(height: 20),
+                        const SizedBox(
+                            height: 155, child: AnimatedCommunityArt()),
+                      ],
                       SizedBox(height: _register ? 30 : 40),
                       Text(
                         _register
@@ -205,15 +203,25 @@ class _AuthScreenState extends State<AuthScreen> {
                               )),
                         ),
                       const SizedBox(height: 25),
-                      ElevatedButton(
+                      PressFeedback(
+                          child: ElevatedButton(
                         onPressed:
                             context.watch<AuthProvider>().busy ? null : _submit,
-                        child: Text(context.watch<AuthProvider>().busy
-                            ? 'Please wait…'
-                            : _register
-                                ? 'Sign Up'
-                                : 'Login'),
-                      ),
+                        child: AnimatedSwitcher(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 180),
+                          child: context.watch<AuthProvider>().busy
+                              ? const SizedBox(
+                                  key: ValueKey('loading'),
+                                  width: 20,
+                                  height: 20,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2))
+                              : Text(_register ? 'Sign Up' : 'Login',
+                                  key: ValueKey(_register)),
+                        ),
+                      )),
                       const SizedBox(height: 15),
                       Center(
                         child: Wrap(
@@ -311,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final auth = context.watch<AuthProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('🏘️ FixMyArea'),
+        title: const AppBrand(),
         actions: [
           IconButton(
             tooltip: 'Logout',
@@ -337,7 +345,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const CommunityArt(),
+                  child: const AnimatedCommunityArt(),
                 ),
                 const SizedBox(height: 10),
                 Text('Welcome to FixMyArea',
@@ -782,10 +790,11 @@ class _ReportScreenState extends State<ReportScreen> {
           ),
         ],
         const SizedBox(height: 12),
-        FilledButton(
+        PressFeedback(
+            child: FilledButton(
           onPressed: _saving ? null : () => _submit(context, area),
           child: Text(_saving ? 'Submitting…' : 'Submit report'),
-        ),
+        )),
       ],
     );
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'ui.dart';
 
 /// Scalable neighborhood artwork, sharing the reference's flat-vector palette.
 class CommunityArt extends StatelessWidget {
@@ -15,6 +16,46 @@ class CommunityArt extends StatelessWidget {
         child: CustomPaint(
           painter: _CommunityPainter(progress),
           size: const Size(600, 500),
+        ),
+      );
+}
+
+/// Gentle looping pin motion; isolated so the rest of the screen stays still.
+class AnimatedCommunityArt extends StatefulWidget {
+  const AnimatedCommunityArt({super.key});
+  @override
+  State<AnimatedCommunityArt> createState() => _AnimatedCommunityArtState();
+}
+
+class _AnimatedCommunityArtState extends State<AnimatedCommunityArt>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) => CommunityArt(progress: _controller.value),
         ),
       );
 }
@@ -84,11 +125,7 @@ class _CommunitySplashState extends State<CommunitySplash>
                             ),
                           ),
                           const SizedBox(height: 20),
-                          const Text('FixMyArea',
-                              style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                              )),
+                          const Center(child: AppBrand(size: 44, fontSize: 28)),
                           const SizedBox(height: 10),
                           const Text('Small reports. Better neighborhoods.',
                               textAlign: TextAlign.center,
