@@ -1,0 +1,289 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+/// Scalable neighborhood artwork, sharing the reference's flat-vector palette.
+class CommunityArt extends StatelessWidget {
+  const CommunityArt({this.progress = 0, super.key});
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Residents reporting neighborhood issues on a community map',
+        image: true,
+        child: CustomPaint(
+          painter: _CommunityPainter(progress),
+          size: const Size(600, 500),
+        ),
+      );
+}
+
+class CommunitySplash extends StatefulWidget {
+  const CommunitySplash({required this.child, super.key});
+  final Widget child;
+
+  @override
+  State<CommunitySplash> createState() => _CommunitySplashState();
+}
+
+class _CommunitySplashState extends State<CommunitySplash>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animation;
+  late final Timer _timer;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _animation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat();
+    _timer = Timer(const Duration(seconds: 3), () {
+      _animation.stop();
+      setState(() => _ready = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 450),
+        child: _ready
+            ? widget.child
+            : Scaffold(
+                key: const ValueKey('community-splash'),
+                body: SafeArea(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 520,
+                            height: math.min(
+                                MediaQuery.sizeOf(context).height * .52, 400),
+                            child: AnimatedBuilder(
+                              animation: _animation,
+                              builder: (context, _) => CommunityArt(
+                                progress:
+                                    MediaQuery.disableAnimationsOf(context)
+                                        ? 0
+                                        : _animation.value,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          const Text('FixMyArea',
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold,
+                              )),
+                          const SizedBox(height: 10),
+                          const Text('Small reports. Better neighborhoods.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  color: Colors.black54, fontSize: 16)),
+                          const SizedBox(height: 28),
+                          const SizedBox(
+                              width: 140,
+                              child: LinearProgressIndicator(
+                                color: Colors.blue,
+                                backgroundColor: Color(0xFFBBDEFB),
+                              )),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+      );
+}
+
+class _CommunityPainter extends CustomPainter {
+  _CommunityPainter(this.progress);
+  final double progress;
+  static const blue = Color(0xFF407BFF);
+  static const darkBlue = Color(0xFF305CC4);
+  static const slate = Color(0xFF37474F);
+  static const skin = Color(0xFFEF9B82);
+  static const grey = Color(0xFFE8EBED);
+  static const green = Color(0xFF45A883);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = math.min(size.width / 600, size.height / 500);
+    canvas.save();
+    canvas.translate(
+        (size.width - 600 * scale) / 2, (size.height - 500 * scale) / 2);
+    canvas.scale(scale);
+    final paint = Paint()..isAntiAlias = true;
+    void rect(double x, double y, double w, double h, Color color,
+        [double r = 0]) {
+      paint.color = color;
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(x, y, w, h), Radius.circular(r)),
+          paint);
+    }
+
+    void oval(double x, double y, double w, double h, Color color) {
+      paint.color = color;
+      canvas.drawOval(Rect.fromLTWH(x, y, w, h), paint);
+    }
+
+    void line(
+        double x, double y, double x2, double y2, Color color, double width) {
+      paint
+        ..color = color
+        ..strokeWidth = width
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(x, y), Offset(x2, y2), paint);
+    }
+
+    void polygon(List<Offset> points, Color color) {
+      final path = Path()..moveTo(points.first.dx, points.first.dy);
+      for (final point in points.skip(1)) {
+        path.lineTo(point.dx, point.dy);
+      }
+      path.close();
+      paint.color = color;
+      canvas.drawPath(path, paint);
+    }
+
+    void pin(double x, double y, Color color, double phase) {
+      final bob = math.sin((progress + phase) * math.pi * 2) * 4;
+      y += bob;
+      oval(x - 14, y - 15, 28, 28, color);
+      polygon([Offset(x - 10, y + 5), Offset(x + 10, y + 5), Offset(x, y + 24)],
+          color);
+      oval(x - 5, y - 6, 10, 10, Colors.white);
+    }
+
+    // Ground, distant houses, and street furniture.
+    oval(40, 445, 525, 31, grey);
+    rect(40, 142, 70, 149, const Color(0xFFCEDFED), 4);
+    polygon(
+        [const Offset(31, 146), const Offset(75, 110), const Offset(119, 146)],
+        const Color(0xFFAAC9E7));
+    rect(57, 168, 17, 23, Colors.white, 2);
+    rect(82, 168, 17, 23, Colors.white, 2);
+    rect(64, 222, 25, 69, const Color(0xFFA4BDD0), 2);
+    rect(469, 127, 76, 163, const Color(0xFFD1E2EE), 4);
+    polygon(
+        [const Offset(460, 131), const Offset(507, 93), const Offset(554, 131)],
+        const Color(0xFF9DBDDB));
+    for (final x in [482.0, 512.0]) {
+      rect(x, 155, 19, 24, Colors.white, 2);
+      rect(x, 196, 19, 24, Colors.white, 2);
+    }
+    line(556, 130, 556, 362, slate, 6);
+    line(556, 130, 531, 130, slate, 6);
+    oval(517, 130, 26, 9, const Color(0xFFFFD894));
+    // Large community board, in the same position as the classroom reference.
+    rect(152, 66, 301, 243, darkBlue, 3);
+    rect(164, 79, 277, 215, const Color(0xFFF4F7F8));
+    rect(175, 90, 255, 27, blue, 3);
+    oval(185, 98, 11, 11, Colors.white);
+    rect(206, 99, 89, 7, Colors.white, 3);
+    rect(363, 99, 55, 7, const Color(0xFFB8CEFF), 3);
+    rect(185, 129, 235, 145, const Color(0xFFE1ECDD), 3);
+    // Parks, streets, blocks and a river.
+    rect(193, 137, 59, 45, const Color(0xFFB6D2AE), 5);
+    rect(314, 206, 57, 52, const Color(0xFFB6D2AE), 5);
+    line(273, 134, 273, 269, Colors.white, 15);
+    line(188, 195, 417, 195, Colors.white, 15);
+    line(338, 133, 338, 183, Colors.white, 12);
+    line(211, 207, 211, 266, Colors.white, 12);
+    line(395, 135, 391, 263, const Color(0xFF9FC8ED), 13);
+    rect(288, 145, 28, 24, const Color(0xFFC3CFD7), 2);
+    rect(229, 217, 27, 39, const Color(0xFFC3CFD7), 2);
+    pin(238, 156, blue, 0);
+    pin(302, 211, const Color(0xFFE99364), .25);
+    pin(365, 161, green, .5);
+    line(359, 160, 364, 165, Colors.white, 2);
+    line(364, 165, 372, 155, Colors.white, 2);
+    rect(174, 309, 9, 110, slate);
+    rect(422, 309, 9, 110, slate);
+    // Left resident: blue shirt, smartphone, pointing to the neighborhood map.
+    line(115, 315, 104, 438, slate, 24);
+    line(137, 315, 153, 438, const Color(0xFF455A64), 23);
+    rect(85, 435, 38, 14, blue, 5);
+    rect(142, 435, 37, 14, blue, 5);
+    polygon([
+      const Offset(98, 208),
+      const Offset(141, 206),
+      const Offset(159, 319),
+      const Offset(93, 320)
+    ], blue);
+    line(143, 223, 179, 246, blue, 23);
+    line(179, 246, 219, 206, skin, 16);
+    oval(212, 194, 15, 21, skin);
+    line(101, 224, 80, 273, blue, 22);
+    line(80, 273, 111, 288, skin, 15);
+    rect(109, 268, 19, 30, slate, 4);
+    rect(113, 273, 11, 17, const Color(0xFFB8D9F2), 2);
+    rect(115, 188, 14, 26, skin, 4);
+    oval(100, 150, 39, 48, skin);
+    oval(94, 142, 42, 25, slate);
+    oval(125, 146, 17, 27, slate);
+    oval(108, 168, 12, 12, darkBlue);
+    oval(124, 168, 12, 12, darkBlue);
+    line(118, 173, 125, 173, darkBlue, 2);
+    // Right resident looking at a phone.
+    line(476, 325, 468, 438, slate, 22);
+    line(495, 326, 511, 438, const Color(0xFF455A64), 22);
+    rect(449, 435, 35, 14, blue, 5);
+    rect(501, 435, 35, 14, blue, 5);
+    polygon([
+      const Offset(464, 227),
+      const Offset(504, 225),
+      const Offset(518, 328),
+      const Offset(452, 329)
+    ], blue);
+    line(465, 245, 441, 285, blue, 21);
+    line(441, 285, 413, 260, skin, 14);
+    line(502, 242, 515, 285, blue, 21);
+    line(515, 285, 458, 282, skin, 14);
+    rect(410, 240, 22, 36, slate, 4);
+    rect(414, 245, 14, 23, const Color(0xFFB7D7F1), 2);
+    rect(479, 209, 13, 24, skin, 4);
+    oval(465, 174, 39, 44, skin);
+    oval(461, 161, 44, 28, slate);
+    oval(491, 175, 18, 36, slate);
+    // Repair cone, recycling bin, and a small plant.
+    polygon([
+      const Offset(225, 441),
+      const Offset(244, 393),
+      const Offset(264, 441)
+    ], const Color(0xFFE99364));
+    rect(219, 440, 52, 8, slate, 3);
+    rect(235, 416, 18, 7, Colors.white);
+    rect(337, 363, 50, 80, darkBlue, 5);
+    rect(331, 358, 62, 9, blue, 3);
+    line(347, 376, 347, 427, const Color(0xFF759DFF), 3);
+    line(361, 376, 361, 427, const Color(0xFF759DFF), 3);
+    line(376, 376, 376, 427, const Color(0xFF759DFF), 3);
+    oval(341, 440, 10, 10, slate);
+    oval(375, 440, 10, 10, slate);
+    rect(548, 409, 24, 33, const Color(0xFFBAC6CE), 3);
+    line(560, 411, 560, 357, slate, 2);
+    oval(544, 357, 15, 33, blue);
+    oval(561, 374, 15, 28, darkBlue);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_CommunityPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}

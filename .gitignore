@@ -12,6 +12,7 @@ coverage/
 .firebase/
 firebase-debug.log*
 firestore-debug.log*
+flutter_*.log
 
 # Local environment and server-side credentials
 .env

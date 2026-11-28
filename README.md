@@ -23,10 +23,30 @@ status changes.
 
 ## Tech stack
 
+### UI reference
+
+The blue theme, authentication layouts, illustrated home screen, menu-card grid,
+and shared headers are adapted from
+[Academix by Shishir707 and contributors](https://github.com/Shishir707/Flutter_CSC464_Flutter_Final_Project-Group10-Section2-P005).
+The original home illustration is retained in `assets/images/reference_home.png`
+for reference; the visible artwork is a custom neighborhood vector scene in
+`lib/community_art.dart`, also animated on the opening splash screen. A matching
+web loading screen avoids a white flash before Flutter starts.
+Academic features are mapped to FixMyArea features; Firebase configuration,
+security rules, and reporting data remain specific to this project.
+
 - Flutter and Dart
 - Provider for application state
 - Firebase Authentication (Email/Password)
 - Cloud Firestore
+
+## Mobile layout checks
+
+`flutter test` includes portrait layouts at 320, 360, 390, and 430 pixels wide,
+landscape at 844 × 390, and 150% text scaling. It covers authentication, the
+home menu, reporting form, profile, long report cards, and splash lifecycle.
+The menu keeps three columns on wide screens and uses two on narrow phones.
+These are automated widget checks, not a substitute for real-device testing.
 
 ## Requirements
 

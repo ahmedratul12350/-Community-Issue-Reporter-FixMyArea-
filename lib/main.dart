@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'models.dart';
 import 'providers.dart';
+import 'ui.dart';
+import 'community_art.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,57 +21,43 @@ class FixMyAreaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MultiProvider(
-    providers: [
-      ChangeNotifierProvider(
-        create: (_) =>
-            AuthProvider(FirebaseAuth.instance, FirebaseFirestore.instance),
-      ),
-      ChangeNotifierProxyProvider<AuthProvider, IssueProvider>(
-        create: (context) =>
-            IssueProvider(FirebaseFirestore.instance, context.read<AuthProvider>()),
-        update: (_, auth, previous) =>
-            previous ?? IssueProvider(FirebaseFirestore.instance, auth),
-      ),
-      ChangeNotifierProxyProvider<AuthProvider, VoteProvider>(
-        create: (context) =>
-            VoteProvider(FirebaseFirestore.instance, context.read<AuthProvider>()),
-        update: (_, auth, previous) =>
-            previous ?? VoteProvider(FirebaseFirestore.instance, auth),
-      ),
-      ChangeNotifierProxyProvider<AuthProvider, AdminProvider>(
-        create: (context) =>
-            AdminProvider(FirebaseFirestore.instance, context.read<AuthProvider>()),
-        update: (_, auth, previous) =>
-            previous ?? AdminProvider(FirebaseFirestore.instance, auth),
-      ),
-      ChangeNotifierProxyProvider<AuthProvider, CommentProvider>(
-        create: (context) =>
-            CommentProvider(FirebaseFirestore.instance, context.read<AuthProvider>()),
-        update: (_, auth, previous) =>
-            previous ?? CommentProvider(FirebaseFirestore.instance, auth),
-      ),
-    ],
-    child: MaterialApp(
-      title: 'FixMyArea',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF176B57),
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF6F8F7),
-        cardTheme: const CardThemeData(
-          elevation: 0,
-          margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(18)),
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) =>
+                AuthProvider(FirebaseAuth.instance, FirebaseFirestore.instance),
           ),
+          ChangeNotifierProxyProvider<AuthProvider, IssueProvider>(
+            create: (context) => IssueProvider(
+                FirebaseFirestore.instance, context.read<AuthProvider>()),
+            update: (_, auth, previous) =>
+                previous ?? IssueProvider(FirebaseFirestore.instance, auth),
+          ),
+          ChangeNotifierProxyProvider<AuthProvider, VoteProvider>(
+            create: (context) => VoteProvider(
+                FirebaseFirestore.instance, context.read<AuthProvider>()),
+            update: (_, auth, previous) =>
+                previous ?? VoteProvider(FirebaseFirestore.instance, auth),
+          ),
+          ChangeNotifierProxyProvider<AuthProvider, AdminProvider>(
+            create: (context) => AdminProvider(
+                FirebaseFirestore.instance, context.read<AuthProvider>()),
+            update: (_, auth, previous) =>
+                previous ?? AdminProvider(FirebaseFirestore.instance, auth),
+          ),
+          ChangeNotifierProxyProvider<AuthProvider, CommentProvider>(
+            create: (context) => CommentProvider(
+                FirebaseFirestore.instance, context.read<AuthProvider>()),
+            update: (_, auth, previous) =>
+                previous ?? CommentProvider(FirebaseFirestore.instance, auth),
+          ),
+        ],
+        child: MaterialApp(
+          title: 'FixMyArea',
+          debugShowCheckedModeBanner: false,
+          theme: referenceTheme(),
+          home: const CommunitySplash(child: AuthGate()),
         ),
-      ),
-      home: const AuthGate(),
-    ),
-  );
+      );
 }
 
 class AuthGate extends StatelessWidget {
@@ -77,11 +65,11 @@ class AuthGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Consumer<AuthProvider>(
-    builder: (_, auth, __) {
-      if (auth.user == null) return const AuthScreen();
-      return const HomeScreen();
-    },
-  );
+        builder: (_, auth, __) {
+          if (auth.user == null) return const AuthScreen();
+          return const HomeScreen();
+        },
+      );
 }
 
 class AuthScreen extends StatefulWidget {
@@ -95,6 +83,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirm = TextEditingController();
   bool _register = false;
   String _area = seededAreas.first;
   String? _error;
@@ -104,110 +93,184 @@ class _AuthScreenState extends State<AuthScreen> {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 430),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Form(
-                key: _form,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Icon(Icons.location_city, size: 48),
-                    const SizedBox(height: 8),
-                    Text(
-                      'FixMyArea',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const Text(
-                      'Small reports. Better neighborhoods.',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    if (_register)
-                      TextFormField(
-                        controller: _name,
-                        decoration: const InputDecoration(labelText: 'Name'),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: double.infinity),
+                child: Form(
+                  key: _form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Center(
+                        child: Text('🏘️ FixMyArea',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                            )),
                       ),
-                    TextFormField(
-                      controller: _email,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                      validator: (v) => v == null || !v.contains('@')
-                          ? 'Enter a valid email'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: _password,
-                      obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Password'),
-                      validator: (v) => v == null || v.length < 6
-                          ? 'Use at least 6 characters'
-                          : null,
-                    ),
-                    if (_register)
-                      DropdownButtonFormField<String>(
-                        initialValue: _area,
-                        decoration: const InputDecoration(labelText: 'Area'),
-                        items: seededAreas
-                            .map(
-                              (area) => DropdownMenuItem(
-                                value: area,
-                                child: Text(area),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) =>
-                            setState(() => _area = value ?? _area),
+                      SizedBox(height: _register ? 30 : 40),
+                      Text(
+                        _register
+                            ? 'Create Account'
+                            : 'Sign In with your email & password',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w400),
                       ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(
-                          _error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                      SizedBox(height: _register ? 25 : 20),
+                      if (_register) ...[
+                        TextFormField(
+                          controller: _name,
+                          decoration: const InputDecoration(
+                            labelText: 'Name',
+                            prefixIcon: Icon(Icons.person),
                           ),
+                          validator: (v) => v == null || v.trim().isEmpty
+                              ? 'Enter name'
+                              : null,
+                        ),
+                        const SizedBox(height: 15),
+                      ],
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        decoration: const InputDecoration(
+                          labelText: 'Email',
+                          prefixIcon: Icon(Icons.email),
+                        ),
+                        validator: (v) => v == null || !v.contains('@')
+                            ? 'Enter a valid email'
+                            : null,
+                      ),
+                      const SizedBox(height: 15),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: Icon(Icons.lock),
+                        ),
+                        validator: (v) => v == null || v.length < 6
+                            ? 'Use at least 6 characters'
+                            : null,
+                      ),
+                      if (_register) ...[
+                        const SizedBox(height: 15),
+                        TextFormField(
+                          controller: _confirm,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Confirm password',
+                            prefixIcon: Icon(Icons.lock),
+                          ),
+                          validator: (v) => v != _password.text
+                              ? 'Passwords do not match'
+                              : null,
+                        ),
+                        const SizedBox(height: 15),
+                        DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: _area,
+                          decoration: const InputDecoration(
+                            labelText: 'Area',
+                            prefixIcon: Icon(Icons.place),
+                          ),
+                          items: seededAreas
+                              .map((area) => DropdownMenuItem(
+                                    value: area,
+                                    child: Text(area),
+                                  ))
+                              .toList(),
+                          onChanged: (value) =>
+                              setState(() => _area = value ?? _area),
+                        ),
+                      ],
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(_error!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              )),
+                        ),
+                      const SizedBox(height: 25),
+                      ElevatedButton(
+                        onPressed:
+                            context.watch<AuthProvider>().busy ? null : _submit,
+                        child: Text(context.watch<AuthProvider>().busy
+                            ? 'Please wait…'
+                            : _register
+                                ? 'Sign Up'
+                                : 'Login'),
+                      ),
+                      const SizedBox(height: 15),
+                      Center(
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          children: [
+                            Text(
+                                _register
+                                    ? 'Have an account? '
+                                    : "Don't have an account? ",
+                                style: const TextStyle(
+                                    color: Colors.black,
+                                    fontWeight: FontWeight.w400)),
+                            InkWell(
+                              onTap: () => setState(() {
+                                _register = !_register;
+                                _error = null;
+                                _form.currentState?.reset();
+                              }),
+                              child: Text(_register ? 'Sign In' : 'Sign Up',
+                                  style: const TextStyle(
+                                      color: Colors.green,
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                          ],
                         ),
                       ),
-                    const SizedBox(height: 18),
-                    FilledButton(
-                      onPressed: context.watch<AuthProvider>().busy
-                          ? null
-                          : _submit,
-                      child: Text(_register ? 'Create account' : 'Log in'),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _register = !_register;
-                        _error = null;
-                      }),
-                      child: Text(
-                        _register
-                            ? 'Already registered? Log in'
-                            : 'New here? Create an account',
-                      ),
-                    ),
-                  ],
+                      if (!_register) ...[
+                        const SizedBox(height: 15),
+                        Center(
+                            child: InkWell(
+                          onTap: context.watch<AuthProvider>().busy
+                              ? null
+                              : _resetPassword,
+                          child: const Text('Forgot Password?',
+                              style: TextStyle(color: Colors.grey)),
+                        )),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    ),
-  );
+      );
+
+  Future<void> _resetPassword() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() => _error = 'Enter your email first to reset your password.');
+      return;
+    }
+    await _run(context, () async {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (mounted) _notice(context, 'Password reset email sent.');
+    });
+  }
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
@@ -233,8 +296,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _tab = 0;
-
   @override
   void initState() {
     super.initState();
@@ -248,43 +309,136 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final pages = <Widget>[
-      const FeedScreen(),
-      const ReportScreen(),
-      const MyReportsScreen(),
-      const ProfileScreen(),
-      if (auth.isAdmin) const AdminScreen(),
-    ];
-    final labels = ['Feed', 'Report', 'My Reports', 'Profile', 'Admin'];
-    final icons = [
-      Icons.dynamic_feed,
-      Icons.add_circle_outline,
-      Icons.assignment_outlined,
-      Icons.person_outline,
-      Icons.admin_panel_settings_outlined,
-    ];
     return Scaffold(
       appBar: AppBar(
-        title: Text('FixMyArea · ${auth.area.isEmpty ? "Unknown" : auth.area}'),
+        title: const Text('🏘️ FixMyArea'),
         actions: [
           IconButton(
-            tooltip: 'New report',
-            onPressed: () => setState(() => _tab = 1),
-            icon: const Icon(Icons.add),
+            tooltip: 'Logout',
+            color: Colors.red,
+            onPressed: () => _logout(context),
+            icon: const Icon(Icons.logout),
           ),
         ],
       ),
-      body: pages[_tab],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (index) => setState(() => _tab = index),
-        destinations: List.generate(pages.length, (index) {
-          return NavigationDestination(
-            icon: Icon(icons[index]),
-            label: labels[index],
-          );
-        }),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: double.infinity),
+            child: Column(
+              children: [
+                Container(
+                  height: (MediaQuery.sizeOf(context).width - 32)
+                          .clamp(0.0, 600.0) *
+                      5 /
+                      6,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const CommunityArt(),
+                ),
+                const SizedBox(height: 10),
+                Text('Welcome to FixMyArea',
+                    style: Theme.of(context).textTheme.titleLarge),
+                const Divider(color: Colors.red),
+                const SizedBox(height: 20),
+                CommunityMenuGrid(
+                  children: [
+                    MenuCard(
+                        icon: Icons.dynamic_feed,
+                        title: 'Community Issues',
+                        color: Colors.deepPurple,
+                        onTap: () =>
+                            _open('Community Issues', const FeedScreen())),
+                    MenuCard(
+                        icon: Icons.add_location_alt,
+                        title: 'Report an Issue',
+                        color: Colors.blue,
+                        onTap: () =>
+                            _open('Report an Issue', const ReportScreen())),
+                    MenuCard(
+                        icon: Icons.assignment_turned_in,
+                        title: 'My Reports',
+                        color: Colors.green,
+                        onTap: () =>
+                            _open('My Reports', const MyReportsScreen())),
+                    MenuCard(
+                        icon: Icons.person,
+                        title: 'My Profile',
+                        color: Colors.purpleAccent,
+                        onTap: () =>
+                            _open('My Profile', const ProfileScreen())),
+                    MenuCard(
+                        icon: auth.isAdmin
+                            ? Icons.admin_panel_settings
+                            : Icons.thumb_up,
+                        title: auth.isAdmin
+                            ? 'Admin Dashboard'
+                            : 'Supported Issues',
+                        color: Colors.pink,
+                        onTap: () => auth.isAdmin
+                            ? _open('Admin Dashboard', const AdminScreen())
+                            : _open('Supported Issues',
+                                const SupportedIssuesScreen())),
+                    MenuCard(
+                        icon: Icons.info,
+                        title: 'About',
+                        color: Colors.greenAccent,
+                        onTap: () => _open('About', const AboutContent())),
+                  ],
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
       ),
+    );
+  }
+
+  void _open(String title, Widget child) => Navigator.of(context).push(
+        MaterialPageRoute(
+            builder: (_) => FeaturePage(
+                  title: title,
+                  onLogout: () => _logout(context),
+                  child: child,
+                )),
+      );
+}
+
+Future<void> _logout(BuildContext context) async {
+  await _run(context, () async {
+    await context.read<AuthProvider>().signOut();
+    if (context.mounted)
+      Navigator.of(context).popUntil((route) => route.isFirst);
+  });
+}
+
+class SupportedIssuesScreen extends StatelessWidget {
+  const SupportedIssuesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final votes = context.watch<VoteProvider>();
+    final issues = context
+        .watch<IssueProvider>()
+        .issues
+        .where((issue) => votes.hasVoted(issue.id))
+        .toList();
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (issues.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+                'No supported issues yet. Upvote an issue in the community feed.'),
+          ),
+        ...issues
+            .map((issue) => IssueCard(issue: issue, showStatusUnread: true)),
+      ],
     );
   }
 }
@@ -294,35 +448,38 @@ class FeedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Consumer<IssueProvider>(
-    builder: (context, provider, _) {
-      final issues = provider.issues;
-      return Column(
-        children: [
-          _Filters(provider: provider),
-          Expanded(
-            child: provider.loading
-                ? const Center(child: CircularProgressIndicator())
-                : provider.error != null
-                ? Center(
-                    child: Text('Could not load issues: ${provider.error}'),
-                  )
-                : issues.isEmpty
-                ? _EmptyState(
-                    message: 'No issues match',
-                    action: 'Reset filters',
-                    onPressed: provider.resetFilters,
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: issues.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (_, index) => IssueCard(issue: issues[index]),
-                  ),
-          ),
-        ],
+        builder: (context, provider, _) {
+          final issues = provider.issues;
+          return Column(
+            children: [
+              _Filters(provider: provider),
+              Expanded(
+                child: provider.loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : provider.error != null
+                        ? Center(
+                            child: Text(
+                                'Could not load issues: ${provider.error}'),
+                          )
+                        : issues.isEmpty
+                            ? _EmptyState(
+                                message: 'No issues match',
+                                action: 'Reset filters',
+                                onPressed: provider.resetFilters,
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.all(16),
+                                itemCount: issues.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (_, index) =>
+                                    IssueCard(issue: issues[index]),
+                              ),
+              ),
+            ],
+          );
+        },
       );
-    },
-  );
 }
 
 class _Filters extends StatelessWidget {
@@ -331,74 +488,77 @@ class _Filters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-    child: Row(
-      children: [
-        _filter<String>(
-          'Status',
-          ['All', ...issueStatuses],
-          selected: provider.statusFilter,
-          onChanged: (v) => provider.setFilters(status: v),
-        ),
-        _filter<String>(
-          'Category',
-          ['All', ...issueCategories],
-          selected: provider.categoryFilter,
-          onChanged: (v) => provider.setFilters(category: v),
-        ),
-        _filter<String>(
-          'Area',
-          ['All', ...seededAreas],
-          selected: provider.areaFilter,
-          onChanged: (v) => provider.setFilters(area: v),
-        ),
-        DropdownButton<IssueSort>(
-          value: provider.sort,
-          underline: const SizedBox(),
-          items: const [
-            DropdownMenuItem(value: IssueSort.newest, child: Text('Newest')),
-            DropdownMenuItem(
-              value: IssueSort.updated,
-              child: Text('Recently updated'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: Row(
+          children: [
+            _filter<String>(
+              'Status',
+              ['All', ...issueStatuses],
+              selected: provider.statusFilter,
+              onChanged: (v) => provider.setFilters(status: v),
             ),
-            DropdownMenuItem(
-              value: IssueSort.upvoted,
-              child: Text('Most upvoted'),
+            _filter<String>(
+              'Category',
+              ['All', ...issueCategories],
+              selected: provider.categoryFilter,
+              onChanged: (v) => provider.setFilters(category: v),
+            ),
+            _filter<String>(
+              'Area',
+              ['All', ...seededAreas],
+              selected: provider.areaFilter,
+              onChanged: (v) => provider.setFilters(area: v),
+            ),
+            DropdownButton<IssueSort>(
+              value: provider.sort,
+              underline: const SizedBox(),
+              items: const [
+                DropdownMenuItem(
+                    value: IssueSort.newest, child: Text('Newest')),
+                DropdownMenuItem(
+                  value: IssueSort.updated,
+                  child: Text('Recently updated'),
+                ),
+                DropdownMenuItem(
+                  value: IssueSort.upvoted,
+                  child: Text('Most upvoted'),
+                ),
+              ],
+              onChanged: (v) {
+                provider.setSort(v ?? IssueSort.newest);
+              },
             ),
           ],
-          onChanged: (v) {
-            provider.setSort(v ?? IssueSort.newest);
-          },
         ),
-      ],
-    ),
-  );
+      );
 
   Widget _filter<T>(
     String label,
     List<T> values, {
     required T selected,
     required ValueChanged<T> onChanged,
-  }) => Padding(
-    padding: const EdgeInsets.only(right: 6),
-    child: DropdownButton<T>(
-      hint: Text(label),
-      underline: const SizedBox(),
-      value: selected,
-      items: values
-          .map(
-            (v) => DropdownMenuItem<T>(
-              value: v,
-              child: Text(v.toString() == 'All' ? 'All $label' : v.toString()),
-            ),
-          )
-          .toList(),
-      onChanged: (v) {
-        if (v != null) onChanged(v);
-      },
-    ),
-  );
+  }) =>
+      Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: DropdownButton<T>(
+          hint: Text(label),
+          underline: const SizedBox(),
+          value: selected,
+          items: values
+              .map(
+                (v) => DropdownMenuItem<T>(
+                  value: v,
+                  child:
+                      Text(v.toString() == 'All' ? 'All $label' : v.toString()),
+                ),
+              )
+              .toList(),
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+        ),
+      );
 }
 
 class IssueCard extends StatelessWidget {
@@ -412,80 +572,88 @@ class IssueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    child: InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: () async {
-        await _run(
-          context,
-          () => context.read<IssueProvider>().markStatusViewed(issue),
-        );
-        if (context.mounted) {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => IssueDetailScreen(issue: issue)),
-          );
-        }
-      },
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () async {
+            await _run(
+              context,
+              () => context.read<IssueProvider>().markStatusViewed(issue),
+            );
+            if (context.mounted) {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                    builder: (_) => IssueDetailScreen(issue: issue)),
+              );
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    issue.title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                _StatusChip(status: issue.status),
-                if (showStatusUnread)
-                  FutureBuilder<bool>(
-                    future: context.read<IssueProvider>().hasUnreadStatus(
-                      issue,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      issue.title,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    builder: (_, snapshot) => snapshot.data == true
-                        ? const Padding(
-                            padding: EdgeInsets.only(left: 6),
-                            child: Chip(label: Text('Status changed')),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${issue.category} · ${issue.areaName} · ${_age(issue.createdAt)}',
-            ),
-            if (issue.landmark.isNotEmpty)
-              Text(
-                'Near ${issue.landmark}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Toggle upvote',
-                  onPressed: () => _run(
-                    context,
-                    () => context.read<VoteProvider>().toggle(issue.id),
-                  ),
-                  icon: Icon(
-                    context.watch<VoteProvider>().hasVoted(issue.id)
-                        ? Icons.thumb_up
-                        : Icons.thumb_up_outlined,
-                  ),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        _StatusChip(status: issue.status),
+                        if (showStatusUnread)
+                          FutureBuilder<bool>(
+                            future:
+                                context.read<IssueProvider>().hasUnreadStatus(
+                                      issue,
+                                    ),
+                            builder: (_, snapshot) => snapshot.data == true
+                                ? const Padding(
+                                    padding: EdgeInsets.only(left: 6),
+                                    child: Chip(label: Text('Status changed')),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-                Text('${issue.upvoteCount}'),
-                const Spacer(),
-                Text('${issue.commentCount} comments'),
+                const SizedBox(height: 8),
+                Text(
+                  '${issue.category} · ${issue.areaName} · ${_age(issue.createdAt)}',
+                ),
+                if (issue.landmark.isNotEmpty)
+                  Text(
+                    'Near ${issue.landmark}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Toggle upvote',
+                      onPressed: () => _run(
+                        context,
+                        () => context.read<VoteProvider>().toggle(issue.id),
+                      ),
+                      icon: Icon(
+                        context.watch<VoteProvider>().hasVoted(issue.id)
+                            ? Icons.thumb_up
+                            : Icons.thumb_up_outlined,
+                      ),
+                    ),
+                    Text('${issue.upvoteCount}'),
+                    const Spacer(),
+                    Flexible(
+                        child: Text('${issue.commentCount} comments',
+                            textAlign: TextAlign.end)),
+                  ],
+                ),
               ],
             ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 class ReportScreen extends StatefulWidget {
@@ -526,17 +694,29 @@ class _ReportScreenState extends State<ReportScreen> {
         const SizedBox(height: 12),
         TextField(
           controller: _title,
-          decoration: const InputDecoration(labelText: 'Title'),
+          decoration: const InputDecoration(
+            labelText: 'Title',
+            prefixIcon: Icon(Icons.edit_note),
+          ),
         ),
+        const SizedBox(height: 15),
         TextField(
           controller: _description,
           minLines: 3,
           maxLines: 5,
-          decoration: const InputDecoration(labelText: 'What happened?'),
+          decoration: const InputDecoration(
+            labelText: 'What happened?',
+            prefixIcon: Icon(Icons.description),
+          ),
         ),
+        const SizedBox(height: 15),
         DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: _category,
-          decoration: const InputDecoration(labelText: 'Category'),
+          decoration: const InputDecoration(
+            labelText: 'Category',
+            prefixIcon: Icon(Icons.category),
+          ),
           items: issueCategories
               .map((v) => DropdownMenuItem(value: v, child: Text(v)))
               .toList(),
@@ -545,9 +725,14 @@ class _ReportScreenState extends State<ReportScreen> {
             _checkedSimilar = false;
           }),
         ),
+        const SizedBox(height: 15),
         DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: _areaName,
-          decoration: const InputDecoration(labelText: 'Area'),
+          decoration: const InputDecoration(
+            labelText: 'Area',
+            prefixIcon: Icon(Icons.place),
+          ),
           items: seededAreas
               .map((v) => DropdownMenuItem(value: v, child: Text(v)))
               .toList(),
@@ -556,10 +741,12 @@ class _ReportScreenState extends State<ReportScreen> {
             _checkedSimilar = false;
           }),
         ),
+        const SizedBox(height: 15),
         TextField(
           controller: _landmark,
           decoration: const InputDecoration(
             labelText: 'Nearby landmark (optional)',
+            prefixIcon: Icon(Icons.location_on),
           ),
         ),
         SwitchListTile(
@@ -624,13 +811,13 @@ class _ReportScreenState extends State<ReportScreen> {
     setState(() => _saving = true);
     try {
       await context.read<IssueProvider>().createIssue(
-        title: _title.text,
-        description: _description.text,
-        category: _category,
-        area: area,
-        landmark: _landmark.text,
-        anonymous: _anonymous,
-      );
+            title: _title.text,
+            description: _description.text,
+            category: _category,
+            area: area,
+            landmark: _landmark.text,
+            anonymous: _anonymous,
+          );
       if (mounted) {
         _title.clear();
         _description.clear();
@@ -652,87 +839,90 @@ class IssueDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Issue details')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text(issue.title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
+        appBar: AppBar(title: const Text('Issue details')),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
           children: [
-            _StatusChip(status: issue.status),
-            Chip(label: Text(issue.priority.toUpperCase())),
-            Chip(label: Text(issue.category)),
-          ],
-        ),
-        Text('${issue.areaName} · ${_age(issue.createdAt)}'),
-        if (issue.landmark.isNotEmpty) Text('Near ${issue.landmark}'),
-        const SizedBox(height: 12),
-        Text(issue.description),
-        Text(
-          'Reported by ${issue.isAnonymous
-              ? "Anonymous"
-              : issue.reporterName.isEmpty
-              ? "Unknown"
-              : issue.reporterName}',
-        ),
-        if (issue.status == 'rejected')
-          const Text(
-            'This report was rejected. See the timeline for the reason.',
-          ),
-        if (context.read<AuthProvider>().user != null) ...[
-          if (context.watch<IssueProvider>().ownedIssueIds.contains(issue.id) &&
-              issue.status == 'reported')
+            Text(issue.title, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 8),
             Wrap(
+              spacing: 8,
               children: [
-                TextButton(
-                  onPressed: () =>
-                      _run(context, () => _editIssue(context, issue)),
-                  child: const Text('Edit report'),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (dialogContext) => AlertDialog(
-                        title: const Text('Delete report?'),
-                        content: const Text('This cannot be undone.'),
-                        actions: [
-                          TextButton(
-                            onPressed: () =>
-                                Navigator.pop(dialogContext, false),
-                            child: const Text('Cancel'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.pop(dialogContext, true),
-                            child: const Text('Delete'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirmed == true) {
-                      try {
-                        await context.read<IssueProvider>().deleteIssue(issue);
-                        if (context.mounted) Navigator.pop(context);
-                      } catch (error) {
-                        if (context.mounted) _notice(context, error.toString());
-                      }
-                    }
-                  },
-                  child: const Text('Delete report'),
-                ),
+                _StatusChip(status: issue.status),
+                Chip(label: Text(issue.priority.toUpperCase())),
+                Chip(label: Text(issue.category)),
               ],
             ),
-          const SizedBox(height: 16),
-          _Timeline(issue: issue),
-          _Comments(issue: issue),
-        ],
-        if (context.watch<AuthProvider>().isAdmin)
-          _AdminIssueActions(issue: issue),
-      ],
-    ),
-  );
+            Text('${issue.areaName} · ${_age(issue.createdAt)}'),
+            if (issue.landmark.isNotEmpty) Text('Near ${issue.landmark}'),
+            const SizedBox(height: 12),
+            Text(issue.description),
+            Text(
+              'Reported by ${issue.isAnonymous ? "Anonymous" : issue.reporterName.isEmpty ? "Unknown" : issue.reporterName}',
+            ),
+            if (issue.status == 'rejected')
+              const Text(
+                'This report was rejected. See the timeline for the reason.',
+              ),
+            if (context.read<AuthProvider>().user != null) ...[
+              if (context
+                      .watch<IssueProvider>()
+                      .ownedIssueIds
+                      .contains(issue.id) &&
+                  issue.status == 'reported')
+                Wrap(
+                  children: [
+                    TextButton(
+                      onPressed: () =>
+                          _run(context, () => _editIssue(context, issue)),
+                      child: const Text('Edit report'),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Delete report?'),
+                            content: const Text('This cannot be undone.'),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pop(dialogContext, false),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                onPressed: () =>
+                                    Navigator.pop(dialogContext, true),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) {
+                          try {
+                            await context
+                                .read<IssueProvider>()
+                                .deleteIssue(issue);
+                            if (context.mounted) Navigator.pop(context);
+                          } catch (error) {
+                            if (context.mounted)
+                              _notice(context, error.toString());
+                          }
+                        }
+                      },
+                      child: const Text('Delete report'),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 16),
+              _Timeline(issue: issue),
+              _Comments(issue: issue),
+            ],
+            if (context.watch<AuthProvider>().isAdmin)
+              _AdminIssueActions(issue: issue),
+          ],
+        ),
+      );
 }
 
 Future<void> _editIssue(BuildContext context, Issue issue) async {
@@ -801,37 +991,38 @@ class _Timeline extends StatelessWidget {
   @override
   Widget build(
     BuildContext context,
-  ) => StreamBuilder<List<Map<String, dynamic>>>(
-    stream: context.read<CommentProvider>().timeline(issue.id),
-    builder: (context, snapshot) {
-      if (snapshot.hasError)
-        return Text('Timeline unavailable: ${snapshot.error}');
-      final events = snapshot.data ?? [];
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Status timeline',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          if (events.isEmpty) const Text('No status updates yet.'),
-          ...events.map((event) {
-            final date = (event['createdAt'] as Timestamp?)?.toDate();
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.circle, size: 12),
-              title: Text(
-                statusLabel(event['status'] as String? ?? 'reported'),
+  ) =>
+      StreamBuilder<List<Map<String, dynamic>>>(
+        stream: context.read<CommentProvider>().timeline(issue.id),
+        builder: (context, snapshot) {
+          if (snapshot.hasError)
+            return Text('Timeline unavailable: ${snapshot.error}');
+          final events = snapshot.data ?? [];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Status timeline',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              subtitle: Text(
-                '${event['note'] ?? ''} · ${date == null ? "Just now" : _age(date)}',
-              ),
-            );
-          }),
-        ],
+              if (events.isEmpty) const Text('No status updates yet.'),
+              ...events.map((event) {
+                final date = (event['createdAt'] as Timestamp?)?.toDate();
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.circle, size: 12),
+                  title: Text(
+                    statusLabel(event['status'] as String? ?? 'reported'),
+                  ),
+                  subtitle: Text(
+                    '${event['note'] ?? ''} · ${date == null ? "Just now" : _age(date)}',
+                  ),
+                );
+              }),
+            ],
+          );
+        },
       );
-    },
-  );
 }
 
 class _Comments extends StatefulWidget {
@@ -853,82 +1044,85 @@ class _CommentsState extends State<_Comments> {
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('Comments', style: Theme.of(context).textTheme.titleLarge),
-      StreamBuilder<List<IssueComment>>(
-        stream: context.read<CommentProvider>().comments(widget.issue.id),
-        builder: (_, snapshot) {
-          if (snapshot.hasError)
-            return Text('Comments unavailable: ${snapshot.error}');
-          final comments = snapshot.data ?? [];
-          if (comments.any((c) => c.reopenRequested) &&
-              context.read<AuthProvider>().isAdmin) {
-            return Column(
-              children: [
-                const ListTile(
-                  leading: Icon(Icons.flag, color: Colors.orange),
-                  title: Text('Reopening request flagged'),
-                ),
-                ...comments.map((c) => _commentTile(c)),
-              ],
-            );
-          }
-          return Column(children: comments.map(_commentTile).toList());
-        },
-      ),
-      if (widget.issue.status == 'resolved')
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _reopen,
-          onChanged: (v) => setState(() => _reopen = v ?? false),
-          title: const Text('Request that this issue be reopened'),
-        ),
-      TextField(
-        controller: _text,
-        minLines: 1,
-        maxLines: 3,
-        decoration: const InputDecoration(
-          labelText: 'Add a comment',
-          border: OutlineInputBorder(),
-        ),
-      ),
-      Align(
-        alignment: Alignment.centerRight,
-        child: TextButton(
-          onPressed: () async {
-            if (_text.text.trim().isEmpty) return;
-            try {
-              await context.read<CommentProvider>().addComment(
-                widget.issue,
-                _text.text,
-                reopenRequested: _reopen,
-                anonymousAuthor:
-                    widget.issue.isAnonymous &&
-                    context.read<IssueProvider>().ownedIssueIds.contains(
-                      widget.issue.id,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Comments', style: Theme.of(context).textTheme.titleLarge),
+          StreamBuilder<List<IssueComment>>(
+            stream: context.read<CommentProvider>().comments(widget.issue.id),
+            builder: (_, snapshot) {
+              if (snapshot.hasError)
+                return Text('Comments unavailable: ${snapshot.error}');
+              final comments = snapshot.data ?? [];
+              if (comments.any((c) => c.reopenRequested) &&
+                  context.read<AuthProvider>().isAdmin) {
+                return Column(
+                  children: [
+                    const ListTile(
+                      leading: Icon(Icons.flag, color: Colors.orange),
+                      title: Text('Reopening request flagged'),
                     ),
-              );
-              _text.clear();
-              setState(() => _reopen = false);
-            } catch (error) {
-              if (context.mounted)
-                _notice(context, 'Could not comment: $error');
-            }
-          },
-          child: const Text('Post'),
-        ),
-      ),
-    ],
-  );
+                    ...comments.map((c) => _commentTile(c)),
+                  ],
+                );
+              }
+              return Column(children: comments.map(_commentTile).toList());
+            },
+          ),
+          if (widget.issue.status == 'resolved')
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _reopen,
+              onChanged: (v) => setState(() => _reopen = v ?? false),
+              title: const Text('Request that this issue be reopened'),
+            ),
+          TextField(
+            controller: _text,
+            minLines: 1,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Add a comment',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () async {
+                if (_text.text.trim().isEmpty) return;
+                try {
+                  await context.read<CommentProvider>().addComment(
+                        widget.issue,
+                        _text.text,
+                        reopenRequested: _reopen,
+                        anonymousAuthor: widget.issue.isAnonymous &&
+                            context
+                                .read<IssueProvider>()
+                                .ownedIssueIds
+                                .contains(
+                                  widget.issue.id,
+                                ),
+                      );
+                  _text.clear();
+                  setState(() => _reopen = false);
+                } catch (error) {
+                  if (context.mounted)
+                    _notice(context, 'Could not comment: $error');
+                }
+              },
+              child: const Text('Post'),
+            ),
+          ),
+        ],
+      );
 
   Widget _commentTile(IssueComment comment) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text('${comment.authorName}${comment.isAdmin ? " · Admin" : ""}'),
-    subtitle: Text(
-      '${comment.text}${comment.reopenRequested ? "\nReopen requested" : ""}',
-    ),
-  );
+        contentPadding: EdgeInsets.zero,
+        title:
+            Text('${comment.authorName}${comment.isAdmin ? " · Admin" : ""}'),
+        subtitle: Text(
+          '${comment.text}${comment.reopenRequested ? "\nReopen requested" : ""}',
+        ),
+      );
 }
 
 class MyReportsScreen extends StatelessWidget {
@@ -943,8 +1137,8 @@ class MyReportsScreen extends StatelessWidget {
         ...issues
             .where(
               (issue) => context.read<IssueProvider>().ownedIssueIds.contains(
-                issue.id,
-              ),
+                    issue.id,
+                  ),
             )
             .map((issue) => IssueCard(issue: issue, showStatusUnread: true)),
         const SizedBox(height: 12),
@@ -991,7 +1185,7 @@ class ProfileScreen extends StatelessWidget {
           trailing: Text('${context.watch<VoteProvider>().votedCount}'),
         ),
         FilledButton.tonal(
-          onPressed: () => auth.signOut(),
+          onPressed: () => _logout(context),
           child: const Text('Log out'),
         ),
       ],
@@ -1004,96 +1198,94 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StreamBuilder<List<Issue>>(
-    stream: context.read<AdminProvider>().queue,
-    builder: (context, snapshot) {
-      if (snapshot.hasError)
-        return Center(child: Text('Admin queue error: ${snapshot.error}'));
-      if (!snapshot.hasData)
-        return const Center(child: CircularProgressIndicator());
-      final queue = snapshot.data!;
-      final allIssues = context.watch<IssueProvider>().issues;
-      final openIssues =
-          allIssues
+        stream: context.read<AdminProvider>().queue,
+        builder: (context, snapshot) {
+          if (snapshot.hasError)
+            return Center(child: Text('Admin queue error: ${snapshot.error}'));
+          if (!snapshot.hasData)
+            return const Center(child: CircularProgressIndicator());
+          final queue = snapshot.data!;
+          final allIssues = context.watch<IssueProvider>().issues;
+          final openIssues = allIssues
               .where((i) => !['resolved', 'rejected'].contains(i.status))
               .toList()
             ..sort((a, b) => b.upvoteCount.compareTo(a.upvoteCount));
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            'Admin dashboard',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          Wrap(
-            spacing: 8,
-            children: issueStatuses.map((status) {
-              return FutureBuilder<int>(
-                future: context.read<AdminProvider>().countStatus(status),
-                builder: (_, result) => Chip(
-                  label: Text(
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                'Admin dashboard',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              Wrap(
+                spacing: 8,
+                children: issueStatuses.map((status) {
+                  return FutureBuilder<int>(
+                    future: context.read<AdminProvider>().countStatus(status),
+                    builder: (_, result) => Chip(
+                      label: Text(
+                        result.hasError
+                            ? '${statusLabel(status)}: Error'
+                            : '${statusLabel(status)}: ${result.data ?? "…"}',
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              FutureBuilder<double>(
+                future: context.read<AdminProvider>().averageResolutionDays(),
+                builder: (_, result) => ListTile(
+                  title: const Text('Average days to resolve'),
+                  trailing: Text(
                     result.hasError
-                        ? '${statusLabel(status)}: Error'
-                        : '${statusLabel(status)}: ${result.data ?? "…"}',
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          FutureBuilder<double>(
-            future: context.read<AdminProvider>().averageResolutionDays(),
-            builder: (_, result) => ListTile(
-              title: const Text('Average days to resolve'),
-              trailing: Text(
-                result.hasError
-                    ? 'Unavailable'
-                    : (result.data ?? 0).toStringAsFixed(1),
-              ),
-            ),
-          ),
-          const Text('Issues by category'),
-          ...issueCategories.map((category) {
-            final count = allIssues
-                .where((issue) => issue.category == category)
-                .length;
-            final maximum = issueCategories
-                .map(
-                  (name) =>
-                      allIssues.where((issue) => issue.category == name).length,
-                )
-                .fold<int>(0, (a, b) => a > b ? a : b);
-            return ListTile(
-              title: Text(category),
-              subtitle: LinearProgressIndicator(
-                value: maximum == 0 ? 0 : count / maximum,
-              ),
-              trailing: Text('$count'),
-            );
-          }),
-          const Text('New and active issues'),
-          ...queue.map(
-            (issue) => Column(
-              children: [
-                IssueCard(issue: issue),
-                _AdminIssueActions(issue: issue),
-                const SizedBox(height: 14),
-              ],
-            ),
-          ),
-          const Text('Top open issues'),
-          ...openIssues
-              .take(5)
-              .map(
-                (issue) => ListTile(
-                  title: Text(issue.title),
-                  subtitle: Text(
-                    '${issue.areaName} · ${issue.upvoteCount} upvotes',
+                        ? 'Unavailable'
+                        : (result.data ?? 0).toStringAsFixed(1),
                   ),
                 ),
               ),
-        ],
+              const Text('Issues by category'),
+              ...issueCategories.map((category) {
+                final count = allIssues
+                    .where((issue) => issue.category == category)
+                    .length;
+                final maximum = issueCategories
+                    .map(
+                      (name) => allIssues
+                          .where((issue) => issue.category == name)
+                          .length,
+                    )
+                    .fold<int>(0, (a, b) => a > b ? a : b);
+                return ListTile(
+                  title: Text(category),
+                  subtitle: LinearProgressIndicator(
+                    value: maximum == 0 ? 0 : count / maximum,
+                  ),
+                  trailing: Text('$count'),
+                );
+              }),
+              const Text('New and active issues'),
+              ...queue.map(
+                (issue) => Column(
+                  children: [
+                    IssueCard(issue: issue),
+                    _AdminIssueActions(issue: issue),
+                    const SizedBox(height: 14),
+                  ],
+                ),
+              ),
+              const Text('Top open issues'),
+              ...openIssues.take(5).map(
+                    (issue) => ListTile(
+                      title: Text(issue.title),
+                      subtitle: Text(
+                        '${issue.areaName} · ${issue.upvoteCount} upvotes',
+                      ),
+                    ),
+                  ),
+            ],
+          );
+        },
       );
-    },
-  );
 }
 
 class _AdminIssueActions extends StatelessWidget {
@@ -1102,35 +1294,35 @@ class _AdminIssueActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    children: [
-      DropdownButton<String>(
-        value: issue.priority,
-        hint: const Text('Priority'),
-        items: [
-          'low',
-          'medium',
-          'high',
-        ].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-        onChanged: (value) {
-          if (value != null) {
-            _run(
-              context,
-              () => context.read<AdminProvider>().setPriority(issue, value),
-            );
-          }
-        },
-      ),
-      TextButton(
-        onPressed: () => _statusDialog(context),
-        child: const Text('Change status'),
-      ),
-      TextButton(
-        onPressed: () => _duplicateDialog(context),
-        child: const Text('Mark duplicate'),
-      ),
-    ],
-  );
+        spacing: 8,
+        children: [
+          DropdownButton<String>(
+            value: issue.priority,
+            hint: const Text('Priority'),
+            items: [
+              'low',
+              'medium',
+              'high',
+            ].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+            onChanged: (value) {
+              if (value != null) {
+                _run(
+                  context,
+                  () => context.read<AdminProvider>().setPriority(issue, value),
+                );
+              }
+            },
+          ),
+          TextButton(
+            onPressed: () => _statusDialog(context),
+            child: const Text('Change status'),
+          ),
+          TextButton(
+            onPressed: () => _duplicateDialog(context),
+            child: const Text('Mark duplicate'),
+          ),
+        ],
+      );
 
   Future<void> _statusDialog(BuildContext context) async {
     final note = TextEditingController();
@@ -1178,10 +1370,10 @@ class _AdminIssueActions extends StatelessWidget {
       await _run(
         context,
         () => context.read<AdminProvider>().updateStatus(
-          issue,
-          status,
-          note.text,
-        ),
+              issue,
+              status,
+              note.text,
+            ),
       );
     }
     note.dispose();
@@ -1224,9 +1416,17 @@ class _StatusChip extends StatelessWidget {
   final String status;
   @override
   Widget build(BuildContext context) => Chip(
-    visualDensity: VisualDensity.compact,
-    label: Text(statusLabel(status)),
-  );
+        backgroundColor: switch (status) {
+          'resolved' => Colors.green.shade100,
+          'rejected' => Colors.red.shade100,
+          'inProgress' => Colors.orange.shade100,
+          'acknowledged' => Colors.purple.shade100,
+          _ => Colors.blue.shade100,
+        },
+        side: BorderSide.none,
+        visualDensity: VisualDensity.compact,
+        label: Text(statusLabel(status)),
+      );
 }
 
 class _EmptyState extends StatelessWidget {
@@ -1239,14 +1439,14 @@ class _EmptyState extends StatelessWidget {
   final VoidCallback onPressed;
   @override
   Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(message),
-        TextButton(onPressed: onPressed, child: Text(action)),
-      ],
-    ),
-  );
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message),
+            TextButton(onPressed: onPressed, child: Text(action)),
+          ],
+        ),
+      );
 }
 
 String _age(DateTime date) {

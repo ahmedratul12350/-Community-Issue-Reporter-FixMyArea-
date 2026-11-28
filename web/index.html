@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="FixMyArea — report local issues and build better neighborhoods.">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -30,7 +30,7 @@
     screen, and it is up to the app to keep its own content out of the way,
     which is what `SafeArea` is for.
   -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -41,10 +41,59 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>fix_my_area</title>
+  <title>FixMyArea</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; background: #e3f2fd; }
+    #startup {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #e3f2fd; color: #172f42;
+      font-family: Arial, sans-serif;
+    }
+    #startup svg { width: min(65vw, 270px); height: auto; }
+    #startup h1 { font-size: 28px; margin: 20px 0 10px; }
+    #startup p { color: #546875; margin: 0; text-align: center; padding: 0 20px; }
+    .issue-pin { animation: bob 1.8s ease-in-out infinite; }
+    .startup-track { width: 140px; height: 4px; background: #bbdefb;
+      margin-top: 28px; overflow: hidden; border-radius: 3px; }
+    .startup-track::after { content: ''; display: block; height: 100%;
+      width: 45%; background: #2196f3; animation: loading 1.4s ease-in-out infinite; }
+    @keyframes bob { 50% { transform: translateY(-7px); } }
+    @keyframes loading { from { transform: translateX(-100%); } to { transform: translateX(325%); } }
+    @media (prefers-reduced-motion: reduce) {
+      .issue-pin, .startup-track::after { animation: none; }
+    }
+  </style>
 </head>
 <body>
+  <div id="startup" role="status" aria-label="Loading FixMyArea">
+    <svg viewBox="0 0 240 180" aria-hidden="true">
+      <ellipse cx="120" cy="162" rx="105" ry="10" fill="#d4e2ec"/>
+      <rect x="29" y="75" width="68" height="83" rx="4" fill="#bbdefb"/>
+      <path d="M18 78L63 38L108 78Z" fill="#407bff"/>
+      <rect x="44" y="93" width="15" height="19" rx="2" fill="white"/>
+      <rect x="70" y="93" width="15" height="19" rx="2" fill="white"/>
+      <rect x="54" y="128" width="21" height="30" rx="2" fill="#37474f"/>
+      <rect x="126" y="92" width="80" height="66" rx="4" fill="#c9dded"/>
+      <path d="M115 94L166 54L217 94Z" fill="#305cc4"/>
+      <rect x="140" y="107" width="17" height="20" rx="2" fill="white"/>
+      <rect x="176" y="107" width="17" height="20" rx="2" fill="white"/>
+      <g class="issue-pin">
+        <path d="M123 12C104 12 94 26 94 41C94 61 123 83 123 83S152 61 152 41C152 26 142 12 123 12Z" fill="#407bff"/>
+        <circle cx="123" cy="40" r="12" fill="white"/>
+        <path d="M117 40L122 45L130 35" fill="none" stroke="#45a883" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </svg>
+    <h1>FixMyArea</h1>
+    <p>Small reports. Better neighborhoods.</p>
+    <div class="startup-track"></div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      document.getElementById('startup')?.remove();
+    }, { once: true });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
