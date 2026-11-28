@@ -55,7 +55,9 @@ These are automated widget checks, not a substitute for real-device testing.
 - Poppins Regular, Medium, SemiBold, and Bold are bundled locally under
   `assets/fonts/`, with the SIL Open Font License included. No runtime font
   download or system-font dependency for the app's Latin text.
-- Login and home illustrations animate gently. Menu cards have staggered entrances,
+- Login and home illustrations include swaying residents, a pointing-arm gesture,
+  pulsing map pins, a traveling report marker, and moving notification/plant details.
+  Menu cards have staggered entrances,
   hover/press feedback, and primary buttons have press/loading transitions.
   Motion follows the device's reduced-motion preference.
 

@@ -164,6 +164,7 @@ class _CommunityPainter extends CustomPainter {
     canvas.translate(
         (size.width - 600 * scale) / 2, (size.height - 500 * scale) / 2);
     canvas.scale(scale);
+    final cycle = progress * math.pi * 2;
     final paint = Paint()..isAntiAlias = true;
     void rect(double x, double y, double w, double h, Color color,
         [double r = 0]) {
@@ -199,12 +200,28 @@ class _CommunityPainter extends CustomPainter {
     }
 
     void pin(double x, double y, Color color, double phase) {
-      final bob = math.sin((progress + phase) * math.pi * 2) * 4;
+      final bob = math.sin((progress + phase) * math.pi * 2) * 7;
       y += bob;
+      final pulse = (progress + phase) % 1;
+      canvas.drawCircle(
+        Offset(x, y),
+        15 + pulse * 16,
+        Paint()
+          ..color = color.withValues(alpha: .24 * (1 - pulse))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5,
+      );
       oval(x - 14, y - 15, 28, 28, color);
       polygon([Offset(x - 10, y + 5), Offset(x + 10, y + 5), Offset(x, y + 24)],
           color);
       oval(x - 5, y - 6, 10, 10, Colors.white);
+    }
+
+    void pivot(double x, double y, double angle) {
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(angle);
+      canvas.translate(-x, -y);
     }
 
     // Ground, distant houses, and street furniture.
@@ -245,14 +262,20 @@ class _CommunityPainter extends CustomPainter {
     line(395, 135, 391, 263, const Color(0xFF9FC8ED), 13);
     rect(288, 145, 28, 24, const Color(0xFFC3CFD7), 2);
     rect(229, 217, 27, 39, const Color(0xFFC3CFD7), 2);
+    // A resident's report travels along the map road, with a soft moving halo.
+    final reportX = 218 + (1 - math.cos(cycle)) * 82;
+    oval(reportX - 9, 186, 18, 18, blue.withValues(alpha: .12));
+    oval(reportX - 4, 191, 8, 8, blue);
     pin(238, 156, blue, 0);
     pin(302, 211, const Color(0xFFE99364), .25);
     pin(365, 161, green, .5);
-    line(359, 160, 364, 165, Colors.white, 2);
-    line(364, 165, 372, 155, Colors.white, 2);
+    final checkY = math.sin((progress + .5) * math.pi * 2) * 7;
+    line(359, 160 + checkY, 364, 165 + checkY, Colors.white, 2);
+    line(364, 165 + checkY, 372, 155 + checkY, Colors.white, 2);
     rect(174, 309, 9, 110, slate);
     rect(422, 309, 9, 110, slate);
     // Left resident: blue shirt, smartphone, pointing to the neighborhood map.
+    pivot(124, 440, math.sin(cycle) * .022);
     line(115, 315, 104, 438, slate, 24);
     line(137, 315, 153, 438, const Color(0xFF455A64), 23);
     rect(85, 435, 38, 14, blue, 5);
@@ -263,9 +286,12 @@ class _CommunityPainter extends CustomPainter {
       const Offset(159, 319),
       const Offset(93, 320)
     ], blue);
+    // A distinct shoulder gesture makes the welcome scene visibly come alive.
+    pivot(143, 223, math.sin(cycle) * .12);
     line(143, 223, 179, 246, blue, 23);
     line(179, 246, 219, 206, skin, 16);
     oval(212, 194, 15, 21, skin);
+    canvas.restore();
     line(101, 224, 80, 273, blue, 22);
     line(80, 273, 111, 288, skin, 15);
     rect(109, 268, 19, 30, slate, 4);
@@ -277,7 +303,9 @@ class _CommunityPainter extends CustomPainter {
     oval(108, 168, 12, 12, darkBlue);
     oval(124, 168, 12, 12, darkBlue);
     line(118, 173, 125, 173, darkBlue, 2);
+    canvas.restore();
     // Right resident looking at a phone.
+    pivot(488, 441, math.sin(cycle + math.pi) * .018);
     line(476, 325, 468, 438, slate, 22);
     line(495, 326, 511, 438, const Color(0xFF455A64), 22);
     rect(449, 435, 35, 14, blue, 5);
@@ -294,10 +322,16 @@ class _CommunityPainter extends CustomPainter {
     line(515, 285, 458, 282, skin, 14);
     rect(410, 240, 22, 36, slate, 4);
     rect(414, 245, 14, 23, const Color(0xFFB7D7F1), 2);
+    final notificationY = math.sin(cycle + .8) * 5;
+    rect(388, 207 + notificationY, 44, 25, Colors.white.withValues(alpha: .85),
+        8);
+    oval(396, 215 + notificationY, 7, 7, green);
+    rect(408, 216 + notificationY, 16, 4, blue, 2);
     rect(479, 209, 13, 24, skin, 4);
     oval(465, 174, 39, 44, skin);
     oval(461, 161, 44, 28, slate);
     oval(491, 175, 18, 36, slate);
+    canvas.restore();
     // Repair cone, recycling bin, and a small plant.
     polygon([
       const Offset(225, 441),
@@ -314,9 +348,11 @@ class _CommunityPainter extends CustomPainter {
     oval(341, 440, 10, 10, slate);
     oval(375, 440, 10, 10, slate);
     rect(548, 409, 24, 33, const Color(0xFFBAC6CE), 3);
+    pivot(560, 411, math.sin(cycle + .6) * .08);
     line(560, 411, 560, 357, slate, 2);
     oval(544, 357, 15, 33, blue);
     oval(561, 374, 15, 28, darkBlue);
+    canvas.restore();
     canvas.restore();
   }
 

@@ -5,6 +5,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 
 void main() {
+  testWidgets('Welcome scene paints animated character poses on a small phone',
+      (tester) async {
+    for (final phase in [0.0, .25, .5, .75, 1.0]) {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Center(
+                child: SizedBox(
+          width: 288,
+          height: 240,
+          child: CommunityArt(progress: phase),
+        ))),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'Animation phase $phase');
+    }
+  });
+
   testWidgets('Custom logo and Poppins weights are bundled offline',
       (tester) async {
     for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
