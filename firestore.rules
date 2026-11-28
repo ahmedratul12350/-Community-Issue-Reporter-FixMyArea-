@@ -22,6 +22,12 @@ service cloud.firestore {
     function validStatus(value) {
       return value in ['reported', 'acknowledged', 'inProgress', 'resolved', 'rejected'];
     }
+    function validLocation(data) {
+      return !('location' in data) || data.location == null ||
+        (data.location is latlng &&
+          data.location.latitude() >= -90 && data.location.latitude() <= 90 &&
+          data.location.longitude() >= -180 && data.location.longitude() <= 180);
+    }
 
     match /users/{userId} {
       allow create: if signedIn() && request.auth.uid == userId &&
@@ -62,7 +68,7 @@ service cloud.firestore {
           'title', 'description', 'category', 'areaId', 'areaName', 'landmark',
           'reporterName', 'isAnonymous', 'status', 'priority', 'upvoteCount',
           'commentCount', 'duplicateOf', 'createdAt', 'updatedAt', 'resolvedAt',
-          'lastCommentId', 'lastTimelineId', 'statusChangedAt'
+          'lastCommentId', 'lastTimelineId', 'statusChangedAt', 'location'
         ]) &&
         request.resource.data.status == 'reported' &&
         request.resource.data.priority == 'medium' &&
@@ -79,6 +85,7 @@ service cloud.firestore {
         request.resource.data.duplicateOf == '' &&
         request.resource.data.isAnonymous is bool &&
         request.resource.data.statusChangedAt is timestamp &&
+        validLocation(request.resource.data) &&
         (request.resource.data.isAnonymous
           ? request.resource.data.reporterName == ''
           : request.resource.data.reporterName ==
@@ -93,6 +100,7 @@ service cloud.firestore {
           request.resource.data.title.size() > 0 &&
           request.resource.data.description is string &&
           request.resource.data.description.size() > 0 &&
+          validLocation(request.resource.data) &&
           request.resource.data.category in
             ['Road', 'Lighting', 'Waste', 'Water', 'Safety', 'Other'] &&
           request.resource.data.isAnonymous is bool &&
@@ -103,7 +111,7 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly([
               'title', 'description', 'category', 'areaId', 'areaName',
-              'landmark', 'reporterName', 'isAnonymous', 'updatedAt'
+              'landmark', 'reporterName', 'isAnonymous', 'updatedAt', 'location'
             ])
         ) ||
         (

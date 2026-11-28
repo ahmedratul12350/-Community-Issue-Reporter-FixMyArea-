@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:math' as math;
 
 /// Visual styling adapted from the Academix reference project.
 ThemeData referenceTheme() => ThemeData(
-      fontFamily: 'Poppins',
+      fontFamily: 'Nunito',
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
         seedColor: Colors.blue.shade50,
@@ -33,8 +34,7 @@ ThemeData referenceTheme() => ThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: const Color(0xFF407BFF),
           foregroundColor: Colors.white,
-          textStyle: const TextStyle(
-              fontFamily: 'Poppins', fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontFamily: 'LilitaOne', fontSize: 18),
           padding: const EdgeInsets.symmetric(vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           animationDuration: const Duration(milliseconds: 180),
@@ -44,8 +44,7 @@ ThemeData referenceTheme() => ThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF407BFF),
           foregroundColor: Colors.white,
-          textStyle: const TextStyle(
-              fontFamily: 'Poppins', fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontFamily: 'LilitaOne', fontSize: 18),
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -61,6 +60,7 @@ ThemeData referenceTheme() => ThemeData(
       ),
       textTheme: const TextTheme(
         titleLarge: TextStyle(
+          fontFamily: 'LilitaOne',
           fontSize: 24,
           fontWeight: FontWeight.w600,
           color: Colors.black,
@@ -110,22 +110,126 @@ class MenuCard extends StatelessWidget {
                   color: color.withValues(alpha: .10),
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: Icon(icon, size: 32, color: color),
+                child: MovingMenuIcon(icon: icon, color: color),
               ),
               const SizedBox(height: 10),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.grey.shade800,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: ClashLabel(title, fontSize: 16),
               ),
             ],
           ),
         ),
       ));
+}
+
+/// A licensed, locally bundled alternative to proprietary Clash lettering.
+class ClashLabel extends StatelessWidget {
+  const ClashLabel(this.text, {this.fontSize = 26, this.maxLines, super.key});
+  final String text;
+  final double fontSize;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontFamily: 'LilitaOne',
+      fontSize: fontSize,
+      height: 1.15,
+      fontWeight: FontWeight.w400,
+      letterSpacing: .1,
+    );
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        ExcludeSemantics(
+            child: RichText(
+          textAlign: TextAlign.center,
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: maxLines,
+          overflow:
+              maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
+          text: TextSpan(
+              text: text,
+              style: style.copyWith(
+                foreground: Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeJoin = StrokeJoin.round
+                  ..strokeWidth = fontSize * .15
+                  ..color = const Color(0xFF182435),
+                shadows: const [
+                  Shadow(color: Color(0x66202B40), offset: Offset(0, 3))
+                ],
+              )),
+        )),
+        Text(text,
+            textAlign: TextAlign.center,
+            maxLines: maxLines,
+            overflow:
+                maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
+            style: style.copyWith(color: Colors.white)),
+      ],
+    );
+  }
+}
+
+/// Each destination has a distinct, gentle idle movement.
+class MovingMenuIcon extends StatefulWidget {
+  const MovingMenuIcon({required this.icon, required this.color, super.key});
+  final IconData icon;
+  final Color color;
+  @override
+  State<MovingMenuIcon> createState() => _MovingMenuIconState();
+}
+
+class _MovingMenuIconState extends State<MovingMenuIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      _motion.stop();
+    } else if (!_motion.isAnimating) {
+      _motion.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _motion,
+          child: Icon(widget.icon, size: 32, color: widget.color),
+          builder: (context, child) {
+            final reduced = MediaQuery.disableAnimationsOf(context);
+            final wave = reduced ? 0.0 : math.sin(_motion.value * math.pi * 2);
+            final icon = widget.icon;
+            final bounce =
+                icon == Icons.add_location_alt || icon == Icons.person;
+            final pulse =
+                icon == Icons.thumb_up || icon == Icons.admin_panel_settings;
+            return Transform.translate(
+              offset: Offset(0, bounce ? -wave.abs() * 4 : wave * 1.5),
+              child: Transform.rotate(
+                angle: bounce || pulse ? 0 : wave * .10,
+                child: Transform.scale(
+                    scale: pulse ? 1 + wave * .08 : 1, child: child),
+              ),
+            );
+          },
+        ),
+      );
 }
 
 /// Adds pointer and hover feedback without taking over the child's tap action.
@@ -204,14 +308,7 @@ class AppBrand extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Flexible(
-              child: Text('FixMyArea',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -.7,
-                      color: const Color(0xFF173451)))),
+              child: ClashLabel('FixMyArea', fontSize: fontSize, maxLines: 1)),
         ],
       );
 }
@@ -257,7 +354,7 @@ class FeaturePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: Text(title),
+          title: ClashLabel(title, fontSize: 23, maxLines: 1),
           actions: [
             IconButton(
               tooltip: 'Logout',

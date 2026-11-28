@@ -18,13 +18,13 @@ const issueStatuses = [
 const seededAreas = ['Central', 'Northside', 'Riverside', 'West End'];
 
 String statusLabel(String status) => switch (status) {
-  'reported' => 'Reported',
-  'acknowledged' => 'Acknowledged',
-  'inProgress' => 'In Progress',
-  'resolved' => 'Resolved',
-  'rejected' => 'Rejected',
-  _ => status,
-};
+      'reported' => 'Reported',
+      'acknowledged' => 'Acknowledged',
+      'inProgress' => 'In Progress',
+      'resolved' => 'Resolved',
+      'rejected' => 'Rejected',
+      _ => status,
+    };
 
 class Issue {
   const Issue({
@@ -46,6 +46,7 @@ class Issue {
     required this.updatedAt,
     required this.statusChangedAt,
     required this.resolvedAt,
+    this.location,
   });
 
   final String id, title, description, category, areaId, areaName, landmark;
@@ -55,13 +56,17 @@ class Issue {
   final DateTime createdAt, updatedAt;
   final DateTime statusChangedAt;
   final DateTime? resolvedAt;
+  final GeoPoint? location;
 
   factory Issue.fromSnapshot(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    return Issue.fromMap(doc.id, doc.data()!);
+  }
+
+  factory Issue.fromMap(String id, Map<String, dynamic> data) {
     DateTime date(String key) =>
         (data[key] as Timestamp?)?.toDate() ?? DateTime.now();
     return Issue(
-      id: doc.id,
+      id: id,
       title: data['title'] as String? ?? '',
       description: data['description'] as String? ?? '',
       category: data['category'] as String? ?? 'Other',
@@ -79,6 +84,8 @@ class Issue {
       updatedAt: date('updatedAt'),
       statusChangedAt: date('statusChangedAt'),
       resolvedAt: (data['resolvedAt'] as Timestamp?)?.toDate(),
+      location:
+          data['location'] is GeoPoint ? data['location'] as GeoPoint : null,
     );
   }
 }

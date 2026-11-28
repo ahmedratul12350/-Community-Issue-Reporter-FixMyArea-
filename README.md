@@ -52,15 +52,43 @@ These are automated widget checks, not a substitute for real-device testing.
 
 - Original map-pin/house/check logo for Android (including adaptive icons), iOS,
   web, and in-app headers. `tools/generate_app_icons.py` regenerates PNGs using Pillow.
-- Poppins Regular, Medium, SemiBold, and Bold are bundled locally under
-  `assets/fonts/`, with the SIL Open Font License included. No runtime font
-  download or system-font dependency for the app's Latin text.
+- Lilita One gives titles and menu labels a chunky, outlined Clash-style look;
+  Nunito is the readable sans-serif for forms and body text. Both are bundled
+  locally under `assets/fonts/`, with their SIL Open Font Licenses. These are
+  licensed alternatives, not the proprietary Clash of Clans/Supercell font.
 - Login and home illustrations include swaying residents, a pointing-arm gesture,
   cartoon blinks/smiles, squash-and-stretch map pins, sparkle accents, a traveling
   report marker, and moving notification/plant details.
   Menu cards have staggered entrances,
   hover/press feedback, and primary buttons have press/loading transitions.
   Motion follows the device's reduced-motion preference.
+- Each home menu icon also has its own gentle looping bounce, tilt, or pulse.
+
+### Free issue maps
+
+Reports can optionally attach a map pin; issue details load that map on demand.
+The report editor can change/remove pins. Old reports without locations remain
+compatible. Pan/zoom and tap to pick a point, or enter coordinates manually.
+No GPS permission, API key, geocoding service, or billing account is required.
+Maps only fetch tiles when opened. Pins are visible to signed-in residents,
+including on anonymous reports; do not pin a private home unnecessarily.
+
+`flutter_map` uses public OpenStreetMap raster tiles with visible attribution,
+the app user-agent, and its default tile cache. This is intended for modest use,
+not guaranteed/unlimited hosting. Follow the
+[OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/);
+use a suitable hosted/self-hosted provider before significant traffic.
+
+**Deploy the updated rules before saving pinned reports to production:**
+
+```shell
+firebase deploy --only firestore:rules --project community-issue-reporter-4587f
+```
+
+The optional Firestore field is `issues/{issueId}.location` (`GeoPoint`).
+Only the original report owner can edit it while the report is still Reported.
+The Firebase CLI account available during this update did not have access to
+the configured project, so this rules deployment must be done by its owner.
 
 ## Requirements
 

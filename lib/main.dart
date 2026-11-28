@@ -9,6 +9,7 @@ import 'models.dart';
 import 'providers.dart';
 import 'ui.dart';
 import 'community_art.dart';
+import 'issue_map.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -218,8 +219,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                   height: 20,
                                   child:
                                       CircularProgressIndicator(strokeWidth: 2))
-                              : Text(_register ? 'Sign Up' : 'Login',
-                                  key: ValueKey(_register)),
+                              : ClashLabel(_register ? 'Sign Up' : 'Login',
+                                  fontSize: 19, key: ValueKey(_register)),
                         ),
                       )),
                       const SizedBox(height: 15),
@@ -348,8 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const AnimatedCommunityArt(),
                 ),
                 const SizedBox(height: 10),
-                Text('Welcome to FixMyArea',
-                    style: Theme.of(context).textTheme.titleLarge),
+                const ClashLabel('Welcome to FixMyArea', fontSize: 26),
                 const Divider(color: Colors.red),
                 const SizedBox(height: 20),
                 CommunityMenuGrid(
@@ -676,6 +676,7 @@ class _ReportScreenState extends State<ReportScreen> {
   final _landmark = TextEditingController();
   String _category = issueCategories.first, _areaName = seededAreas.first;
   bool _anonymous = false, _checkedSimilar = false, _saving = false;
+  GeoPoint? _location;
 
   @override
   void dispose() {
@@ -695,10 +696,7 @@ class _ReportScreenState extends State<ReportScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text(
-          'Report a local issue',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
+        const ClashLabel('Report a local issue', fontSize: 26),
         const SizedBox(height: 12),
         TextField(
           controller: _title,
@@ -757,6 +755,39 @@ class _ReportScreenState extends State<ReportScreen> {
             prefixIcon: Icon(Icons.location_on),
           ),
         ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.map_outlined),
+          label: Text(_location == null
+              ? 'Add map location (optional)'
+              : 'Change map location'),
+          onPressed: _saving
+              ? null
+              : () async {
+                  final point = await Navigator.of(context).push<GeoPoint>(
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            IssueLocationPicker(initialLocation: _location)),
+                  );
+                  if (point != null && mounted)
+                    setState(() => _location = point);
+                },
+        ),
+        const Text(
+            'Pins are visible to signed-in residents, including on anonymous reports.',
+            style: TextStyle(fontSize: 12, color: Colors.black54)),
+        if (_location != null)
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(
+                  '${_location!.latitude.toStringAsFixed(5)}, ${_location!.longitude.toStringAsFixed(5)}'),
+              TextButton(
+                  onPressed: () => setState(() => _location = null),
+                  child: const Text('Remove pin')),
+            ],
+          ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Report anonymously'),
@@ -793,7 +824,8 @@ class _ReportScreenState extends State<ReportScreen> {
         PressFeedback(
             child: FilledButton(
           onPressed: _saving ? null : () => _submit(context, area),
-          child: Text(_saving ? 'Submitting…' : 'Submit report'),
+          child: ClashLabel(_saving ? 'Submitting…' : 'Submit report',
+              fontSize: 19),
         )),
       ],
     );
@@ -826,12 +858,16 @@ class _ReportScreenState extends State<ReportScreen> {
             area: area,
             landmark: _landmark.text,
             anonymous: _anonymous,
+            location: _location,
           );
       if (mounted) {
         _title.clear();
         _description.clear();
         _landmark.clear();
-        setState(() => _checkedSimilar = false);
+        setState(() {
+          _checkedSimilar = false;
+          _location = null;
+        });
         _notice(context, 'Your report was submitted.');
       }
     } catch (error) {
@@ -864,6 +900,15 @@ class IssueDetailScreen extends StatelessWidget {
             ),
             Text('${issue.areaName} · ${_age(issue.createdAt)}'),
             if (issue.landmark.isNotEmpty) Text('Near ${issue.landmark}'),
+            if (issue.location != null) ...[
+              const SizedBox(height: 12),
+              IssueLocationView(location: issue.location!),
+            ] else
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('No map location was attached to this report.',
+                    style: TextStyle(color: Colors.black54)),
+              ),
             const SizedBox(height: 12),
             Text(issue.description),
             Text(
@@ -938,43 +983,70 @@ Future<void> _editIssue(BuildContext context, Issue issue) async {
   final title = TextEditingController(text: issue.title);
   final description = TextEditingController(text: issue.description);
   final landmark = TextEditingController(text: issue.landmark);
+  var location = issue.location;
   try {
     final save = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit report'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: title,
-                decoration: const InputDecoration(labelText: 'Title'),
-              ),
-              TextField(
-                controller: description,
-                minLines: 2,
-                maxLines: 5,
-                decoration: const InputDecoration(labelText: 'Description'),
-              ),
-              TextField(
-                controller: landmark,
-                decoration: const InputDecoration(labelText: 'Landmark'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+                title: const Text('Edit report'),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: title,
+                        decoration: const InputDecoration(labelText: 'Title'),
+                      ),
+                      TextField(
+                        controller: description,
+                        minLines: 2,
+                        maxLines: 5,
+                        decoration:
+                            const InputDecoration(labelText: 'Description'),
+                      ),
+                      TextField(
+                        controller: landmark,
+                        decoration:
+                            const InputDecoration(labelText: 'Landmark'),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.map_outlined),
+                        label: Text(location == null
+                            ? 'Add map location'
+                            : 'Change map location'),
+                        onPressed: () async {
+                          final selected =
+                              await Navigator.of(dialogContext).push<GeoPoint>(
+                            MaterialPageRoute(
+                                builder: (_) => IssueLocationPicker(
+                                    initialLocation: location)),
+                          );
+                          if (selected != null && dialogContext.mounted) {
+                            setDialogState(() => location = selected);
+                          }
+                        },
+                      ),
+                      if (location != null)
+                        TextButton(
+                            onPressed: () =>
+                                setDialogState(() => location = null),
+                            child: const Text('Remove pin')),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: const Text('Save'),
+                  ),
+                ],
+              )),
     );
     if (save == true) {
       if (title.text.trim().isEmpty || description.text.trim().isEmpty) {
@@ -984,6 +1056,7 @@ Future<void> _editIssue(BuildContext context, Issue issue) async {
         'title': title.text.trim(),
         'description': description.text.trim(),
         'landmark': landmark.text.trim(),
+        'location': location,
       });
     }
   } finally {

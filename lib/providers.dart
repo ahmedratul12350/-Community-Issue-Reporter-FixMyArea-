@@ -103,27 +103,27 @@ class IssueProvider extends ChangeNotifier {
         .where('duplicateOf', isEqualTo: '')
         .snapshots()
         .listen(
-          (snapshot) {
-            _issues = snapshot.docs
-                .map(Issue.fromSnapshot)
-                .where((issue) => issue.duplicateOf.isEmpty)
-                .toList();
-            loading = false;
-            _error = null;
-            notifyListeners();
-          },
-          onError: (Object error) {
-            loading = false;
-            _error = error.toString();
-            notifyListeners();
-          },
-        );
+      (snapshot) {
+        _issues = snapshot.docs
+            .map(Issue.fromSnapshot)
+            .where((issue) => issue.duplicateOf.isEmpty)
+            .toList();
+        loading = false;
+        _error = null;
+        notifyListeners();
+      },
+      onError: (Object error) {
+        loading = false;
+        _error = error.toString();
+        notifyListeners();
+      },
+    );
   }
 
   final FirebaseFirestore _db;
   final AuthProvider auth;
   late final StreamSubscription<QuerySnapshot<Map<String, dynamic>>>
-  _subscription;
+      _subscription;
   List<Issue> _issues = [];
   IssueSort sort = IssueSort.newest;
   String? _error;
@@ -205,6 +205,7 @@ class IssueProvider extends ChangeNotifier {
     required Area area,
     required String landmark,
     required bool anonymous,
+    GeoPoint? location,
   }) async {
     final user = auth.user!;
     final ref = _db.collection('issues').doc();
@@ -217,6 +218,7 @@ class IssueProvider extends ChangeNotifier {
       'areaId': area.id,
       'areaName': area.name,
       'landmark': landmark.trim(),
+      if (location != null) 'location': location,
       'reporterName': anonymous ? '' : auth.name,
       'isAnonymous': anonymous,
       'status': 'reported',
@@ -247,7 +249,18 @@ class IssueProvider extends ChangeNotifier {
       'actorName': anonymous ? 'Anonymous' : auth.name,
       'createdAt': FieldValue.serverTimestamp(),
     });
-    await batch.commit();
+    try {
+      await batch.commit();
+    } on FirebaseException catch (error) {
+      if (location != null && error.code == 'permission-denied') {
+        throw StateError(
+          'Firebase rejected this report with a map pin. The project owner may '
+          'need to deploy the updated location rules. Remove the pin to retry '
+          'without a location. No report was created.',
+        );
+      }
+      rethrow;
+    }
     ownedIssueIds.add(ref.id);
     notifyListeners();
     return ref.id;
@@ -389,9 +402,8 @@ class AdminProvider extends ChangeNotifier {
       transaction.update(ref, {
         'status': status,
         'updatedAt': FieldValue.serverTimestamp(),
-        'resolvedAt': status == 'resolved'
-            ? FieldValue.serverTimestamp()
-            : null,
+        'resolvedAt':
+            status == 'resolved' ? FieldValue.serverTimestamp() : null,
         'lastTimelineId': timelineRef.id,
         'statusChangedAt': FieldValue.serverTimestamp(),
       });
@@ -420,10 +432,8 @@ class AdminProvider extends ChangeNotifier {
     if (issue.id == mainIssueId || mainIssueId.trim().isEmpty) {
       throw ArgumentError('Select a different main issue.');
     }
-    final mainIssue = await _db
-        .collection('issues')
-        .doc(mainIssueId.trim())
-        .get();
+    final mainIssue =
+        await _db.collection('issues').doc(mainIssueId.trim()).get();
     if (!mainIssue.exists || (mainIssue.data()?['duplicateOf'] ?? '') != '') {
       throw ArgumentError('Select an existing, non-duplicate main issue.');
     }
@@ -463,8 +473,7 @@ class AdminProvider extends ChangeNotifier {
       final created = data['createdAt'] as Timestamp?;
       final resolved = data['resolvedAt'] as Timestamp?;
       if (created != null && resolved != null) {
-        days +=
-            resolved.toDate().difference(created.toDate()).inMinutes /
+        days += resolved.toDate().difference(created.toDate()).inMinutes /
             (60 * 24);
         resolvedCount++;
       }

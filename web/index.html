@@ -45,26 +45,29 @@
   <link rel="manifest" href="manifest.json">
   <style>
     @font-face {
-      font-family: Poppins; font-style: normal; font-weight: 400;
+      font-family: Nunito; font-style: normal; font-weight: 200 900;
       font-display: swap;
-      src: url('assets/assets/fonts/Poppins-Regular.ttf') format('truetype');
+      src: url('assets/assets/fonts/Nunito-Variable.ttf') format('truetype');
     }
     @font-face {
-      font-family: Poppins; font-style: normal; font-weight: 700;
+      font-family: LilitaOne; font-style: normal; font-weight: 400;
       font-display: swap;
-      src: url('assets/assets/fonts/Poppins-Bold.ttf') format('truetype');
+      src: url('assets/assets/fonts/LilitaOne-Regular.ttf') format('truetype');
     }
     html, body { margin: 0; background: #e3f2fd; }
     #startup {
       position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center;
       background: #e3f2fd; color: #172f42;
-      font-family: Poppins, sans-serif;
+      font-family: Nunito, sans-serif;
     }
     #startup svg { width: min(65vw, 270px); height: auto; }
     #startup .startup-logo { width: 88px; height: 88px; border-radius: 24px;
       box-shadow: 0 12px 32px #305cc426; animation: bob 2.4s ease-in-out infinite; }
-    #startup h1 { font-size: 28px; margin: 20px 0 10px; }
+    #startup h1 { font-family: LilitaOne, sans-serif; font-weight: 400;
+      font-size: 30px; margin: 20px 0 10px; color: white;
+      -webkit-text-stroke: 1.5px #182435; paint-order: stroke fill;
+      text-shadow: 0 3px #18243566; }
     #startup p { color: #546875; margin: 0; text-align: center; padding: 0 20px; }
     .issue-pin { animation: bob 1.8s ease-in-out infinite; }
     .startup-track { width: 140px; height: 4px; background: #bbdefb;

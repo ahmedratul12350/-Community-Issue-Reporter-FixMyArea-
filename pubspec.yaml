@@ -1,7 +1,7 @@
 name: fix_my_area
 description: A community issue reporter for local neighborhoods.
 publish_to: none
-version: 1.0.1+2
+version: 1.1.0+3
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -13,11 +13,15 @@ dependencies:
   firebase_auth: ^5.3.4
   firebase_core: ^3.8.1
   provider: ^6.1.2
+  flutter_map: ^8.2.2
+  latlong2: ^0.9.1
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  fake_cloud_firestore: ^3.1.0
 
 flutter:
   uses-material-design: true
@@ -25,13 +29,9 @@ flutter:
     - assets/images/reference_home.png
     - assets/images/app_logo.png
   fonts:
-    - family: Poppins
+    - family: LilitaOne
       fonts:
-        - asset: assets/fonts/Poppins-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/Poppins-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/Poppins-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Poppins-Bold.ttf
-          weight: 700
+        - asset: assets/fonts/LilitaOne-Regular.ttf
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito-Variable.ttf

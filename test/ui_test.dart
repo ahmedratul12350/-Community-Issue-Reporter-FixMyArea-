@@ -5,6 +5,60 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 
 void main() {
+  testWidgets('All menu glyphs move and stop for reduced motion',
+      (tester) async {
+    const icons = [
+      Icons.dynamic_feed,
+      Icons.add_location_alt,
+      Icons.assignment_turned_in,
+      Icons.person,
+      Icons.thumb_up,
+      Icons.info,
+      Icons.admin_panel_settings,
+    ];
+    Widget app(bool reduced) => MaterialApp(
+            home: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduced),
+          child: Scaffold(
+              body: Wrap(children: [
+            for (final icon in icons)
+              MovingMenuIcon(icon: icon, color: Colors.blue),
+          ])),
+        ));
+    await tester.pumpWidget(app(false));
+    await tester.pump(const Duration(milliseconds: 550));
+    final moving = tester
+        .widgetList<Transform>(find.byType(Transform))
+        .map((widget) => widget.transform.storage.toList())
+        .toList();
+    await tester.pumpWidget(app(true));
+    await tester.pump(const Duration(milliseconds: 500));
+    final still = tester
+        .widgetList<Transform>(find.byType(Transform))
+        .map((widget) => widget.transform.storage.toList())
+        .toList();
+    expect(moving, isNot(equals(still)));
+    await tester.pump(const Duration(seconds: 1));
+    final later = tester
+        .widgetList<Transform>(find.byType(Transform))
+        .map((widget) => widget.transform.storage.toList())
+        .toList();
+    expect(still, equals(later));
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Clash-style label retains one accessible text label',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: Center(child: ClashLabel('Community Issues'))),
+    ));
+    expect(find.text('Community Issues'), findsOneWidget);
+    final text = tester.widget<Text>(find.text('Community Issues'));
+    expect(text.style!.fontFamily, 'LilitaOne');
+    expect(text.style!.color, Colors.white);
+  });
+
   testWidgets('Welcome scene paints animated character poses on a small phone',
       (tester) async {
     for (final phase in [0.0, .25, .45, .5, .76, 1.0]) {
@@ -22,10 +76,10 @@ void main() {
     }
   });
 
-  testWidgets('Custom logo and Poppins weights are bundled offline',
+  testWidgets('Custom logo and Clash-style sans fonts are bundled offline',
       (tester) async {
-    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-      final font = await rootBundle.load('assets/fonts/Poppins-$weight.ttf');
+    for (final file in ['LilitaOne-Regular.ttf', 'Nunito-Variable.ttf']) {
+      final font = await rootBundle.load('assets/fonts/$file');
       expect(font.lengthInBytes, greaterThan(10000));
     }
     final logo = await rootBundle.load('assets/images/app_logo.png');
@@ -112,7 +166,7 @@ void main() {
 
   test('Theme uses the reference project colors and control sizing', () {
     final theme = referenceTheme();
-    expect(theme.textTheme.bodyMedium?.fontFamily, 'Poppins');
+    expect(theme.textTheme.bodyMedium?.fontFamily, 'Nunito');
     expect(theme.scaffoldBackgroundColor, Colors.blue.shade50);
     expect(theme.appBarTheme.backgroundColor, Colors.blue.shade200);
     expect(theme.colorScheme,
