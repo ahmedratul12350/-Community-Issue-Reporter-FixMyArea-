@@ -25,10 +25,7 @@ status changes.
 
 ### UI reference
 
-The blue theme, authentication layouts, illustrated home screen, menu-card grid,
-and shared headers are adapted from
-[Academix by Shishir707 and contributors](https://github.com/Shishir707/Flutter_CSC464_Flutter_Final_Project-Group10-Section2-P005).
-The original home illustration is retained in `assets/images/reference_home.png`
+
 for reference; the visible artwork is a custom neighborhood vector scene in
 `lib/community_art.dart`, also animated on the opening splash screen. A matching
 web loading screen avoids a white flash before Flutter starts.
