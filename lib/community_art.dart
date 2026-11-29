@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'ui.dart';
+import 'presentation.dart';
 
 /// Scalable neighborhood artwork, sharing the reference's flat-vector palette.
 class CommunityArt extends StatelessWidget {
@@ -132,12 +133,7 @@ class _CommunitySplashState extends State<CommunitySplash>
                               style: TextStyle(
                                   color: Colors.black54, fontSize: 16)),
                           const SizedBox(height: 28),
-                          const SizedBox(
-                              width: 140,
-                              child: LinearProgressIndicator(
-                                color: Colors.blue,
-                                backgroundColor: Color(0xFFBBDEFB),
-                              )),
+                          const CityLoader(size: 46),
                         ],
                       ),
                     ),

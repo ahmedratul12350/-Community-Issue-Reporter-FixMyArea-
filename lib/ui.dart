@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
+import 'presentation.dart';
 
 /// Visual styling adapted from the Academix reference project.
 ThemeData referenceTheme() => ThemeData(
@@ -15,6 +16,8 @@ ThemeData referenceTheme() => ThemeData(
         foregroundColor: Colors.black,
         elevation: 0,
         scrolledUnderElevation: 0,
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(22))),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -29,10 +32,17 @@ ThemeData referenceTheme() => ThemeData(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Colors.blue, width: 2),
         ),
+        errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.coral)),
+        focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.coral, width: 2)),
+        errorMaxLines: 3,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF407BFF),
+          backgroundColor: const Color(0xFF305CC4),
           foregroundColor: Colors.white,
           textStyle: const TextStyle(fontFamily: 'LilitaOne', fontSize: 18),
           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -42,7 +52,7 @@ ThemeData referenceTheme() => ThemeData(
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF407BFF),
+          backgroundColor: const Color(0xFF305CC4),
           foregroundColor: Colors.white,
           textStyle: const TextStyle(fontFamily: 'LilitaOne', fontSize: 18),
           elevation: 0,
@@ -54,10 +64,35 @@ ThemeData referenceTheme() => ThemeData(
       cardTheme: CardThemeData(
         color: Colors.white,
         surfaceTintColor: Colors.transparent,
-        elevation: 3,
+        elevation: 0,
         margin: const EdgeInsets.only(bottom: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: const BorderSide(color: Color(0xFFE1EBF8))),
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        titleTextStyle: const TextStyle(
+            fontFamily: 'LilitaOne', fontSize: 24, color: AppColors.ink),
+      ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        side: BorderSide.none,
+        backgroundColor: const Color(0xFFEAF1FF),
+        labelStyle: const TextStyle(
+            fontFamily: 'Nunito',
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.blue,
+        side: const BorderSide(color: Color(0xFFCCDBF5)),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      )),
       textTheme: const TextTheme(
         titleLarge: TextStyle(
           fontFamily: 'LilitaOne',
@@ -90,8 +125,15 @@ class MenuCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white,
+                Color.alphaBlend(color.withValues(alpha: .065), Colors.white)
+              ],
+            ),
+            borderRadius: BorderRadius.circular(22),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x142D5C91),
@@ -107,8 +149,11 @@ class MenuCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(18),
+                  gradient: LinearGradient(colors: [
+                    color.withValues(alpha: .12),
+                    color.withValues(alpha: .04)
+                  ]),
+                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: MovingMenuIcon(icon: icon, color: color),
               ),
@@ -241,6 +286,59 @@ class PressFeedback extends StatefulWidget {
   State<PressFeedback> createState() => _PressFeedbackState();
 }
 
+class AppIconButton extends StatefulWidget {
+  const AppIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.color,
+    super.key,
+  });
+  final IconData icon;
+  final String tooltip;
+  final Future<void> Function()? onPressed;
+  final Color? color;
+  @override
+  State<AppIconButton> createState() => _AppIconButtonState();
+}
+
+class _AppIconButtonState extends State<AppIconButton> {
+  bool _busy = false;
+  @override
+  Widget build(BuildContext context) => PressFeedback(
+          child: IconButton(
+        tooltip: widget.tooltip,
+        color: widget.color ?? AppColors.blue,
+        onPressed: _busy || widget.onPressed == null
+            ? null
+            : () async {
+                setState(() => _busy = true);
+                try {
+                  await widget.onPressed!();
+                } catch (error) {
+                  if (mounted)
+                    showAppNotice(context, friendlyFailure(error),
+                        tone: NoticeTone.error);
+                } finally {
+                  if (mounted) setState(() => _busy = false);
+                }
+              },
+        icon: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          transitionBuilder: (child, animation) =>
+              ScaleTransition(scale: animation, child: child),
+          child: _busy
+              ? CityLoader(
+                  key: const ValueKey('busy'),
+                  size: 24,
+                  color: widget.color ?? AppColors.blue)
+              : Icon(widget.icon, key: ValueKey(widget.icon)),
+        ),
+      ));
+}
+
 class _PressFeedbackState extends State<PressFeedback> {
   bool _pressed = false, _hovered = false;
 
@@ -329,7 +427,11 @@ class CommunityMenuGrid extends StatelessWidget {
             crossAxisCount: columns,
             crossAxisSpacing: 15,
             mainAxisSpacing: 15,
-            childAspectRatio: textScale > 1.3 ? .75 : .93,
+            childAspectRatio: constraints.maxWidth > 800
+                ? 1.65
+                : textScale > 1.3
+                    ? .75
+                    : .93,
             children: [
               for (var i = 0; i < children.length; i++)
                 Entrance(index: i, child: children[i]),
@@ -356,11 +458,11 @@ class FeaturePage extends StatelessWidget {
         appBar: AppBar(
           title: ClashLabel(title, fontSize: 23, maxLines: 1),
           actions: [
-            IconButton(
+            AppIconButton(
               tooltip: 'Logout',
               color: Colors.red,
-              onPressed: onLogout,
-              icon: const Icon(Icons.logout),
+              onPressed: () async => onLogout(),
+              icon: Icons.logout,
             ),
           ],
         ),
@@ -375,25 +477,29 @@ class AboutContent extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: Image.asset('assets/images/app_logo.png',
-                  width: 100, height: 100),
-            ),
-          ),
-          const SizedBox(height: 15),
-          const Text(
-            'FixMyArea',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 5),
-          const Text(
-            'Report · Support · Resolve',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey),
-          ),
+          AppPanel(
+              accent: AppColors.violet,
+              child: Column(children: [
+                Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: Image.asset('assets/images/app_logo.png',
+                        width: 100, height: 100),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                const Text(
+                  'FixMyArea',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'Report · Support · Resolve',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ])),
           const SizedBox(height: 25),
           Text('About App', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 10),

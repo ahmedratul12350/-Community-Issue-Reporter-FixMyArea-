@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'ui.dart';
+import 'presentation.dart';
 
 const _worldCenter = LatLng(20, 0);
 
@@ -64,6 +65,7 @@ class IssueMap extends StatefulWidget {
 
 class _IssueMapState extends State<IssueMap> {
   bool _tileError = false;
+  bool _loaded = false;
 
   void _showTileWarning() {
     if (_tileError) return;
@@ -81,45 +83,63 @@ class _IssueMapState extends State<IssueMap> {
       Expanded(
           child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
-        child: FlutterMap(
-          mapController: widget.controller,
-          options: MapOptions(
-            initialCenter: point ?? _worldCenter,
-            initialZoom: point == null ? 2 : 15,
-            minZoom: 2,
-            maxZoom: 19,
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+        child: Stack(children: [
+          FlutterMap(
+            mapController: widget.controller,
+            options: MapOptions(
+              initialCenter: point ?? _worldCenter,
+              initialZoom: point == null ? 2 : 15,
+              minZoom: 2,
+              maxZoom: 19,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+              ),
+              onTap: widget.onSelected == null
+                  ? null
+                  : (_, point) => widget.onSelected!(GeoPoint(
+                        point.latitude.clamp(-90.0, 90.0),
+                        (point.longitude + 180) % 360 - 180,
+                      )),
             ),
-            onTap: widget.onSelected == null
-                ? null
-                : (_, point) => widget.onSelected!(GeoPoint(
-                      point.latitude.clamp(-90.0, 90.0),
-                      (point.longitude + 180) % 360 - 180,
-                    )),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.fixmyarea.fix_my_area',
+                maxNativeZoom: 19,
+                tileProvider: widget.tileProvider,
+                errorTileCallback: (tile, error, stack) => _showTileWarning(),
+                errorImage: null,
+                tileBuilder: (context, tileWidget, tile) {
+                  if (tile.readyToDisplay && !_loaded) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted && !_loaded) setState(() => _loaded = true);
+                    });
+                  }
+                  return tileWidget;
+                },
+              ),
+              if (point != null)
+                MarkerLayer(markers: [
+                  Marker(
+                    point: point,
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.topCenter,
+                    child: const Icon(Icons.location_pin,
+                        size: 48, color: Color(0xFFE45156)),
+                  ),
+                ]),
+            ],
           ),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.fixmyarea.fix_my_area',
-              maxNativeZoom: 19,
-              tileProvider: widget.tileProvider,
-              errorTileCallback: (tile, error, stack) => _showTileWarning(),
-              errorImage: null,
+          if (!_loaded && !_tileError)
+            const Positioned.fill(
+              child: IgnorePointer(
+                  child: ColoredBox(
+                color: Color(0xDDF1F6FF),
+                child: Center(child: CityLoader(size: 54)),
+              )),
             ),
-            if (point != null)
-              MarkerLayer(markers: [
-                Marker(
-                  point: point,
-                  width: 48,
-                  height: 48,
-                  alignment: Alignment.topCenter,
-                  child: const Icon(Icons.location_pin,
-                      size: 48, color: Color(0xFFE45156)),
-                ),
-              ]),
-          ],
-        ),
+        ]),
       )),
       // Attribution stays visible rather than hidden behind a popup.
       Flexible(
@@ -138,10 +158,8 @@ class _IssueMapState extends State<IssueMap> {
                   // Keep attribution available even on devices without a browser.
                 }
                 if (!opened && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Text(
-                        'Map data: © OpenStreetMap contributors — openstreetmap.org/copyright'),
-                  ));
+                  showAppNotice(context,
+                      'Map data: © OpenStreetMap contributors — openstreetmap.org/copyright');
                 }
               },
               child: const Text('© OpenStreetMap contributors',
@@ -150,9 +168,10 @@ class _IssueMapState extends State<IssueMap> {
         if (_tileError)
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
-            child: Text(
-                'Map tiles unavailable. Check your connection; coordinates still work.',
-                style: TextStyle(fontSize: 12)),
+            child: NoticePanel(
+                tone: NoticeTone.warning,
+                message:
+                    'Map tiles unavailable. Check your connection; coordinates still work.'),
           ),
       ]))),
     ]);
@@ -264,11 +283,10 @@ class _IssueLocationPickerState extends State<IssueLocationPicker> {
                                     onPressed: _applyCoordinates,
                                     child: const Text('Apply coordinates')),
                                 if (_error != null)
-                                  Text(_error!,
-                                      style: TextStyle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .error)),
+                                  NoticePanel(
+                                      message: _error!,
+                                      tone: NoticeTone.warning,
+                                      title: 'Check those coordinates'),
                               ]),
                         ),
                       ),
@@ -286,32 +304,31 @@ class _IssueLocationPickerState extends State<IssueLocationPicker> {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: SizedBox(
                             width: double.infinity,
-                            child: PressFeedback(
-                              child: FilledButton(
-                                onPressed: _selected == null
-                                    ? null
-                                    : () {
-                                        // Unapplied text must never silently save a different, older pin.
-                                        final lat =
-                                            double.tryParse(_lat.text.trim());
-                                        final lng =
-                                            double.tryParse(_lng.text.trim());
-                                        if (lat == null ||
-                                            lng == null ||
-                                            !lat.isFinite ||
-                                            !lng.isFinite ||
-                                            (lat - _selected!.latitude).abs() >
-                                                .000001 ||
-                                            (lng - _selected!.longitude).abs() >
-                                                .000001) {
-                                          setState(() => _error =
-                                              'Tap Apply coordinates before saving your edits.');
-                                          return;
-                                        }
-                                        Navigator.pop(context, _selected);
-                                      },
-                                child: const Text('Use this location'),
-                              ),
+                            child: AppActionButton(
+                              label: 'Use this location',
+                              icon: Icons.place_rounded,
+                              onPressed: _selected == null
+                                  ? null
+                                  : () async {
+                                      // Unapplied text must never silently save a different, older pin.
+                                      final lat =
+                                          double.tryParse(_lat.text.trim());
+                                      final lng =
+                                          double.tryParse(_lng.text.trim());
+                                      if (lat == null ||
+                                          lng == null ||
+                                          !lat.isFinite ||
+                                          !lng.isFinite ||
+                                          (lat - _selected!.latitude).abs() >
+                                              .000001 ||
+                                          (lng - _selected!.longitude).abs() >
+                                              .000001) {
+                                        setState(() => _error =
+                                            'Tap Apply coordinates before saving your edits.');
+                                        return;
+                                      }
+                                      Navigator.pop(context, _selected);
+                                    },
                             )),
                       ),
                     ]))),

@@ -1,7 +1,7 @@
 name: fix_my_area
 description: A community issue reporter for local neighborhoods.
 publish_to: none
-version: 1.1.0+3
+version: 1.2.0+4
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

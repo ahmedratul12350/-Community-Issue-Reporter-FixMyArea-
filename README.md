@@ -45,6 +45,9 @@ security rules, and reporting data remain specific to this project.
 `flutter test` includes portrait layouts at 320, 360, 390, and 430 pixels wide,
 landscape at 844 × 390, and 150% text scaling. It covers authentication, the
 home menu, reporting form, profile, long report cards, and splash lifecycle.
+Additional checks cover the live-data UI states with an in-memory Firestore,
+admin/editor dialogs, custom notices, loading-state lifecycle, async button
+deduplication, startup retry, and keyboard-visible map controls.
 The menu keeps three columns on wide screens and uses two on narrow phones.
 These are automated widget checks, not a substitute for real-device testing.
 
@@ -52,10 +55,9 @@ These are automated widget checks, not a substitute for real-device testing.
 
 - Original map-pin/house/check logo for Android (including adaptive icons), iOS,
   web, and in-app headers. `tools/generate_app_icons.py` regenerates PNGs using Pillow.
-- Lilita One gives titles and menu labels a chunky, outlined Clash-style look;
+- Lilita One gives titles and menu labels a custom, chunky outlined look;
   Nunito is the readable sans-serif for forms and body text. Both are bundled
-  locally under `assets/fonts/`, with their SIL Open Font Licenses. These are
-  licensed alternatives, not the proprietary Clash of Clans/Supercell font.
+  locally under `assets/fonts/`, with their SIL Open Font Licenses.
 - Login and home illustrations include swaying residents, a pointing-arm gesture,
   cartoon blinks/smiles, squash-and-stretch map pins, sparkle accents, a traveling
   report marker, and moving notification/plant details.
@@ -63,6 +65,17 @@ These are automated widget checks, not a substitute for real-device testing.
   hover/press feedback, and primary buttons have press/loading transitions.
   Motion follows the device's reduced-motion preference.
 - Each home menu icon also has its own gentle looping bounce, tilt, or pulse.
+
+### Shared UI and feedback
+
+`lib/presentation.dart` provides the app's soft-gradient panels, section headers,
+custom neighborhood-route loading animation, animated data meters, empty/error
+cards, and styled success/warning/error notices. Primary actions show their own
+progress and ignore repeated taps while a request is running. Unknown backend
+exception payloads are replaced with friendly messages; notices can be dismissed.
+The same components are used in authentication, the community feed, report forms,
+issue details, discussion/timeline, profile, admin dashboard, maps, and startup.
+Animations stop for reduced motion and inactive routes. No preview is required.
 
 ### Free issue maps
 

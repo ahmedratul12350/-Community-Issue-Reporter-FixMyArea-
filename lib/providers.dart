@@ -152,6 +152,24 @@ class IssueProvider extends ChangeNotifier {
   }
 
   String? get error => _error;
+  Future<void> refresh() async {
+    loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final snapshot = await _db
+          .collection('issues')
+          .where('duplicateOf', isEqualTo: '')
+          .get();
+      _issues = snapshot.docs.map(Issue.fromSnapshot).toList();
+    } catch (error) {
+      _error = error.toString();
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
   void setSort(IssueSort value) {
     sort = value;
     notifyListeners();

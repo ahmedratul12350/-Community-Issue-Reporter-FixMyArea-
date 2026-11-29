@@ -5,6 +5,7 @@ import 'package:fix_my_area/issue_map.dart';
 import 'package:fix_my_area/models.dart';
 import 'package:fix_my_area/providers.dart';
 import 'package:fix_my_area/ui.dart';
+import 'package:fix_my_area/presentation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -154,6 +155,10 @@ void main() {
       await tester.pump();
       expect(find.byType(MarkerLayer), findsOneWidget);
       expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.byType(CityLoader), findsNothing,
+          reason: 'Map loading overlay clears once local tiles are ready');
       await tester.tap(find.text('Use this location'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(selected, const GeoPoint(23.8103, 90.4125));
