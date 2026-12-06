@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'presentation.dart';
 
-/// Visual styling adapted from the Academix reference project.
+/// Shared FixMyArea theme.
 ThemeData referenceTheme() => ThemeData(
       fontFamily: 'Nunito',
       useMaterial3: true,
