@@ -1072,46 +1072,7 @@ class IssueDetailScreen extends StatelessWidget {
                           _run(context, () => _editIssue(context, issue)),
                       child: const Text('Edit report'),
                     ),
-                    TextButton(
-                      onPressed: () async {
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (dialogContext) => AlertDialog(
-                            scrollable: true,
-                            title: const SectionHeading(
-                                title: 'Delete report?',
-                                icon: Icons.delete_outline_rounded),
-                            content: const Text('This cannot be undone.'),
-                            actions: [
-                              TextButton(
-                                onPressed: () =>
-                                    Navigator.pop(dialogContext, false),
-                                child: const Text('Cancel'),
-                              ),
-                              AppActionButton(
-                                  label: 'Delete',
-                                  destructive: true,
-                                  icon: Icons.delete_outline_rounded,
-                                  onPressed: () async =>
-                                      Navigator.pop(dialogContext, true)),
-                            ],
-                          ),
-                        );
-                        if (confirmed == true) {
-                          try {
-                            await context
-                                .read<IssueProvider>()
-                                .deleteIssue(issue);
-                            if (context.mounted) Navigator.pop(context);
-                          } catch (error) {
-                            if (context.mounted)
-                              _notice(context, friendlyFailure(error),
-                                  tone: NoticeTone.error);
-                          }
-                        }
-                      },
-                      child: const Text('Delete report'),
-                    ),
+                    _DeleteReportButton(issue: issue, closeDetails: true),
                   ],
                 ),
               const SizedBox(height: 16),
@@ -1436,15 +1397,67 @@ class _CommentsState extends State<_Comments> {
       );
 }
 
+class _DeleteReportButton extends StatelessWidget {
+  const _DeleteReportButton({required this.issue, this.closeDetails = false});
+
+  final Issue issue;
+  final bool closeDetails;
+
+  @override
+  Widget build(BuildContext context) => AppActionButton(
+        label: 'Delete report',
+        icon: Icons.delete_outline_rounded,
+        destructive: true,
+        onPressed: () async {
+          final provider = context.read<IssueProvider>();
+          final navigator = Navigator.of(context);
+          final initialUser = provider.auth.userId;
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              scrollable: true,
+              title: const Text('Delete report?'),
+              content: Text('“${issue.title}” will be removed from My Reports '
+                  'and the community feed. This cannot be undone.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancel'),
+                ),
+                AppActionButton(
+                  label: 'Delete',
+                  icon: Icons.delete_outline_rounded,
+                  destructive: true,
+                  onPressed: () async => Navigator.pop(dialogContext, true),
+                ),
+              ],
+            ),
+          );
+          if (confirmed != true ||
+              !context.mounted ||
+              provider.auth.userId != initialUser) return;
+          await provider.deleteIssue(issue);
+          if (!context.mounted || provider.auth.userId != initialUser) return;
+          _notice(context, 'Your report was deleted.',
+              tone: NoticeTone.success);
+          if (closeDetails && navigator.canPop()) {
+            navigator.pop();
+          }
+        },
+      );
+}
+
 class MyReportsScreen extends StatelessWidget {
   const MyReportsScreen({super.key});
   @override
   Widget build(BuildContext context) {
-    final issues = context.watch<IssueProvider>().issues;
-    final owned = issues
-        .where((issue) =>
-            context.read<IssueProvider>().ownedIssueIds.contains(issue.id))
-        .toList();
+    final provider = context.watch<IssueProvider>();
+    final ownedIds = provider.ownedIssueIds;
+    final owned = provider.visibleIssues
+        .where((issue) => ownedIds.contains(issue.id))
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final error = provider.ownershipError ?? provider.error;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -1452,13 +1465,37 @@ class MyReportsScreen extends StatelessWidget {
             title: 'Your reports',
             icon: Icons.assignment_rounded,
             subtitle: 'Follow the changes you helped start.'),
-        if (owned.isEmpty)
+        if (provider.ownershipLoading || provider.loading)
+          const CityLoader(label: 'Loading your reports…')
+        else if (error != null)
+          StateCard(
+            title: 'Could not load your reports',
+            message: friendlyFailure(error),
+            error: true,
+            action: 'Try again',
+            onAction: () async {
+              if (provider.error != null) await provider.refresh();
+              if (context.mounted) await provider.loadOwnedIssueIds();
+            },
+          )
+        else if (owned.isEmpty)
           const StateCard(
               title: 'A fresh start',
               message: 'Your submitted reports will appear here.',
               icon: Icons.add_location_alt_rounded),
-        ...owned
-            .map((issue) => IssueCard(issue: issue, showStatusUnread: true)),
+        for (final issue in owned)
+          Padding(
+            key: ValueKey(issue.id),
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                IssueCard(issue: issue, showStatusUnread: true),
+                if (issue.status == 'reported')
+                  _DeleteReportButton(issue: issue),
+              ],
+            ),
+          ),
         const SizedBox(height: 12),
         const SectionHeading(
             title: 'Issues you upvoted',

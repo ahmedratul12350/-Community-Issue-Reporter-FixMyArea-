@@ -9,8 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 class _User implements firebase.User {
+  _User(this.uid);
   @override
-  String get uid => 'screen-resident';
+  final String uid;
   @override
   String get email => 'resident@example.test';
   @override
@@ -18,8 +19,9 @@ class _User implements firebase.User {
 }
 
 class _Auth extends ChangeNotifier implements AuthProvider {
+  String activeUser = 'screen-resident';
   @override
-  firebase.User get user => _User();
+  firebase.User get user => _User(activeUser);
   @override
   String get userId => user.uid;
   @override
@@ -37,6 +39,88 @@ class _Auth extends ChangeNotifier implements AuthProvider {
 }
 
 void main() {
+  testWidgets(
+      'My Reports shows private ownership and permits confirmed owner deletion',
+      (tester) async {
+    final db = FakeFirebaseFirestore();
+    final auth = _Auth();
+    final provider = IssueProvider(db, auth);
+    final votes = VoteProvider(db, auth);
+    addTearDown(auth.dispose);
+    addTearDown(provider.dispose);
+    addTearDown(votes.dispose);
+    Future<void> seed(
+        String id, String title, String owner, String status) async {
+      await db.doc('issues/$id').set({
+        'title': title,
+        'duplicateOf': '',
+        'status': status,
+        'isAnonymous': true,
+        'reporterName': '',
+      });
+      await db.doc('issues/$id/private/owner').set({'reporterId': owner});
+    }
+
+    await seed('mine', 'My anonymous report', auth.userId, 'reported');
+    await seed('closed', 'My resolved report', auth.userId, 'resolved');
+    await seed(
+        'other', 'Another resident’s report', 'other-resident', 'reported');
+    await provider.refresh();
+    await provider.loadOwnedIssueIds();
+    provider.setFilters(status: 'rejected', area: 'Riverside');
+    expect(provider.issues, isEmpty);
+    expect(provider.ownedIssueIds, {'mine', 'closed'});
+    auth.activeUser = 'other-resident';
+    expect(provider.ownedIssueIds, isEmpty);
+    await provider.loadOwnedIssueIds();
+    expect(provider.ownedIssueIds, {'other'});
+    auth.activeUser = 'screen-resident';
+    await provider.loadOwnedIssueIds();
+
+    final other = Issue.fromSnapshot(await db.doc('issues/other').get());
+    final closed = Issue.fromSnapshot(await db.doc('issues/closed').get());
+    await expectLater(provider.deleteIssue(other), throwsStateError);
+    await expectLater(provider.deleteIssue(closed), throwsStateError);
+    expect((await db.doc('issues/other').get()).exists, isTrue);
+    expect((await db.doc('issues/closed').get()).exists, isTrue);
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<IssueProvider>.value(value: provider),
+        ChangeNotifierProvider<VoteProvider>.value(value: votes),
+      ],
+      child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: const Scaffold(body: MyReportsScreen()),
+      ),
+    ));
+    await tester.pump();
+    expect(find.text('My anonymous report'), findsOneWidget);
+    expect(find.text('My resolved report'), findsOneWidget);
+    expect(find.text('Another resident’s report'), findsNothing);
+    final delete = find.text('Delete report');
+    expect(delete, findsOneWidget);
+    await tester.ensureVisible(delete);
+    await tester.pump();
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect((await db.doc('issues/mine').get()).exists, isTrue);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('My anonymous report'), findsNothing);
+    expect(find.text('My resolved report'), findsOneWidget);
+    expect((await db.doc('issues/mine').get()).exists, isFalse);
+    expect((await db.doc('issues/mine/private/owner').get()).exists, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Saved votes show despite feed filters, including for admins',
       (tester) async {
     final db = FakeFirebaseFirestore();
@@ -128,7 +212,10 @@ void main() {
       });
       final issue = Issue.fromSnapshot(await db.doc('issues/mobile').get());
       final issues = IssueProvider(db, auth);
-      issues.ownedIssueIds.add(issue.id);
+      await db
+          .doc('issues/mobile/private/owner')
+          .set({'reporterId': auth.userId});
+      await issues.loadOwnedIssueIds();
       final votes = VoteProvider(db, auth);
       final admin = AdminProvider(db, auth);
       final comments = CommentProvider(db, auth);

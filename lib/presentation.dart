@@ -499,23 +499,20 @@ class _AppActionButtonState extends State<AppActionButton> {
                   borderRadius: BorderRadius.circular(16)),
             ),
             onPressed: disabled ? null : _run,
-            child: AnimatedSize(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 180),
-              child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (busy)
-                      const CityLoader(size: 25, color: Colors.white)
-                    else
-                      Icon(widget.icon, size: 21),
-                    const SizedBox(width: 10),
-                    Flexible(
-                        child: Text(widget.label, textAlign: TextAlign.center)),
-                  ]),
-            ),
+            child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox.square(
+                    dimension: 25,
+                    child: busy
+                        ? const CityLoader(size: 25, color: Colors.white)
+                        : Icon(widget.icon, size: 21),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                      child: Text(widget.label, textAlign: TextAlign.center)),
+                ]),
           ),
         ),
       ),

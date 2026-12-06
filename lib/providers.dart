@@ -128,10 +128,44 @@ class IssueProvider extends ChangeNotifier {
   IssueSort sort = IssueSort.newest;
   String? _error;
   bool loading = true;
-  final Set<String> ownedIssueIds = {};
+  final Set<String> _ownedIssueIds = {};
+  final Map<String, bool> _ownershipChanges = {};
+  String? _ownerUser;
+  int _ownershipLoadId = 0;
+  bool _ownershipLoading = false, _disposed = false;
+  Object? _ownershipError;
   String statusFilter = 'All', categoryFilter = 'All', areaFilter = 'All';
 
   List<Issue> get visibleIssues => List.unmodifiable(_issues);
+
+  Set<String> get ownedIssueIds =>
+      _ownerUser == auth.userId ? Set.unmodifiable(_ownedIssueIds) : const {};
+  bool get ownershipLoading => _ownerUser == auth.userId && _ownershipLoading;
+  Object? get ownershipError =>
+      _ownerUser == auth.userId ? _ownershipError : null;
+
+  void _selectOwnerUser(String userId) {
+    if (_ownerUser == userId) return;
+    _ownerUser = userId;
+    _ownedIssueIds.clear();
+    _ownershipChanges.clear();
+    _ownershipLoading = false;
+    _ownershipError = null;
+    _ownershipLoadId++;
+  }
+
+  void _recordOwnership(String userId, String issueId, bool owned) {
+    if (_disposed || auth.userId != userId) return;
+    _selectOwnerUser(userId);
+    if (owned) {
+      _ownedIssueIds.add(issueId);
+    } else {
+      _ownedIssueIds.remove(issueId);
+      _issues.removeWhere((issue) => issue.id == issueId);
+    }
+    if (_ownershipLoading) _ownershipChanges[issueId] = owned;
+    notifyListeners();
+  }
 
   List<Issue> get issues {
     final result = _issues.where((issue) {
@@ -179,22 +213,61 @@ class IssueProvider extends ChangeNotifier {
 
   Future<void> loadOwnedIssueIds() async {
     final userId = auth.userId;
-    if (userId.isEmpty) return;
-    ownedIssueIds.clear();
+    if (userId.isEmpty || _disposed) return;
+    _selectOwnerUser(userId);
+    final loadId = ++_ownershipLoadId;
+    _ownershipChanges.clear();
+    _ownershipError = null;
+    _ownershipLoading = true;
     notifyListeners();
-    final snapshots = await _db
-        .collectionGroup('private')
-        .where('reporterId', isEqualTo: userId)
-        .get();
-    if (auth.userId != userId) return;
-    ownedIssueIds
-      ..clear()
-      ..addAll(
-        snapshots.docs
-            .where((doc) => doc.id == 'owner')
-            .map((doc) => doc.reference.parent.parent!.id),
-      );
-    notifyListeners();
+    bool current() =>
+        !_disposed && auth.userId == userId && _ownershipLoadId == loadId;
+    try {
+      // The rules allow the owner to read this specific private document.
+      // The same rules do not allow a collection-group ownership query.
+      final reports = await _db
+          .collection('issues')
+          .where('duplicateOf', isEqualTo: '')
+          .get();
+      final owned = <String>{};
+      const batchSize = 12;
+      for (var start = 0; start < reports.docs.length; start += batchSize) {
+        if (!current()) return;
+        await Future.wait(reports.docs.skip(start).take(batchSize).map(
+          (report) async {
+            try {
+              final owner = await report.reference
+                  .collection('private')
+                  .doc('owner')
+                  .get();
+              if (owner.data()?['reporterId'] == userId) owned.add(report.id);
+            } on FirebaseException catch (error) {
+              // Owners of other reports are private; a denied read is expected.
+              if (error.code != 'permission-denied') rethrow;
+            }
+          },
+        ));
+      }
+      if (!current()) return;
+      for (final change in _ownershipChanges.entries) {
+        if (change.value) {
+          owned.add(change.key);
+        } else {
+          owned.remove(change.key);
+        }
+      }
+      _ownedIssueIds
+        ..clear()
+        ..addAll(owned);
+    } catch (error) {
+      if (current()) _ownershipError = error;
+    } finally {
+      if (current()) {
+        _ownershipLoading = false;
+        _ownershipChanges.clear();
+        notifyListeners();
+      }
+    }
   }
 
   List<Issue> similarIssues(String category, String area) => _issues
@@ -281,8 +354,7 @@ class IssueProvider extends ChangeNotifier {
       }
       rethrow;
     }
-    ownedIssueIds.add(ref.id);
-    notifyListeners();
+    _recordOwnership(user.uid, ref.id, true);
     return ref.id;
   }
 
@@ -301,17 +373,25 @@ class IssueProvider extends ChangeNotifier {
   }
 
   Future<void> deleteIssue(Issue issue) async {
+    final userId = auth.userId;
+    if (userId.isEmpty) throw StateError('Sign in to delete your report.');
     final ref = _db.collection('issues').doc(issue.id);
+    final ownerRef = ref.collection('private').doc('owner');
     await _db.runTransaction((transaction) async {
       final current = await transaction.get(ref);
+      if (!current.exists) throw StateError('This report no longer exists.');
       if (current.data()?['status'] != 'reported') {
         throw StateError('This issue can only be deleted while Reported.');
       }
-      transaction.delete(ref.collection('private').doc('owner'));
+      final owner = await transaction.get(ownerRef);
+      if (owner.data()?['reporterId'] != userId || auth.userId != userId) {
+        throw StateError(
+            'Only the person who submitted this report can delete it.');
+      }
+      transaction.delete(ownerRef);
       transaction.delete(ref);
     });
-    ownedIssueIds.remove(issue.id);
-    notifyListeners();
+    _recordOwnership(userId, issue.id, false);
   }
 
   Future<void> markStatusViewed(Issue issue) async {
@@ -340,6 +420,7 @@ class IssueProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _subscription.cancel();
     super.dispose();
   }
