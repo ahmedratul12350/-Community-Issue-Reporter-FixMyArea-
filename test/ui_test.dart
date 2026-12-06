@@ -241,6 +241,9 @@ void main() {
       home: const Scaffold(body: AboutContent()),
     ));
     expect(find.text('FixMyArea'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('UI adapted from'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

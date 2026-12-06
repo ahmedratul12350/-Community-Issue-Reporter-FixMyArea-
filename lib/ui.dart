@@ -524,14 +524,6 @@ class AboutContent extends StatelessWidget {
               leading: const Icon(Icons.check_circle, color: Colors.blue),
               title: Text(feature),
             ),
-          const Divider(),
-          const Text(
-            'UI adapted from Academix by Shishir707 and contributors.\n'
-            'Reference: Flutter_CSC464_Flutter_Final_Project-Group10-Section2-P005\n'
-            'Built with Flutter and Firebase.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey, height: 1.5),
-          ),
         ],
       );
 }
