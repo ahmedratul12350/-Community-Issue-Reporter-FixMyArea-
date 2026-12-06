@@ -37,6 +37,69 @@ class _Auth extends ChangeNotifier implements AuthProvider {
 }
 
 void main() {
+  testWidgets('Saved votes show despite feed filters, including for admins',
+      (tester) async {
+    final db = FakeFirebaseFirestore();
+    final auth = _Auth();
+    final issues = IssueProvider(db, auth);
+    final votes = VoteProvider(db, auth);
+    addTearDown(auth.dispose);
+    addTearDown(issues.dispose);
+    addTearDown(votes.dispose);
+    await db.doc('issues/supported').set({
+      'title': 'Repair the crossing',
+      'duplicateOf': '',
+      'status': 'reported',
+      'upvoteCount': 1,
+    });
+    await db
+        .doc('issues/supported/votes/${auth.userId}')
+        .set({'userId': auth.userId});
+    await db
+        .doc('issues/other')
+        .set({'title': 'Another report', 'duplicateOf': ''});
+    await db
+        .doc('issues/other/votes/another-resident')
+        .set({'userId': 'another-resident'});
+    await db.doc('issues/duplicate').set({'duplicateOf': 'supported'});
+    await db
+        .doc('issues/duplicate/votes/${auth.userId}')
+        .set({'userId': auth.userId});
+    await issues.refresh();
+    issues.setFilters(status: 'resolved');
+    expect(issues.issues, isEmpty);
+    expect(issues.visibleIssues, hasLength(2));
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider<IssueProvider>.value(value: issues),
+        ChangeNotifierProvider<VoteProvider>.value(value: votes),
+      ],
+      child: MaterialApp(theme: referenceTheme(), home: const HomeScreen()),
+    ));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(votes.votedCount, 1);
+    expect(votes.hasVoted('supported'), isTrue);
+    expect(votes.hasVoted('other'), isFalse);
+    expect(votes.hasVoted('duplicate'), isFalse);
+    expect(find.text('Admin Dashboard'), findsOneWidget);
+    final menu = find.text('Supported Issues');
+    await tester.ensureVisible(menu);
+    await tester.pump();
+    await tester.tap(menu);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Repair the crossing'), findsOneWidget);
+    expect(find.text('Another report'), findsNothing);
+    await votes.toggle('supported');
+    await tester.pump();
+    expect(find.text('Repair the crossing'), findsNothing);
+    expect(find.text('Your support starts here'), findsOneWidget);
+    await votes.loadVotes();
+    expect(votes.votedCount, 0);
+  });
+
   for (final size in [const Size(320, 568), const Size(844, 390)]) {
     testWidgets('Feed, reports, discussion and admin fit $size with large text',
         (tester) async {

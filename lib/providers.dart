@@ -131,6 +131,8 @@ class IssueProvider extends ChangeNotifier {
   final Set<String> ownedIssueIds = {};
   String statusFilter = 'All', categoryFilter = 'All', areaFilter = 'All';
 
+  List<Issue> get visibleIssues => List.unmodifiable(_issues);
+
   List<Issue> get issues {
     final result = _issues.where((issue) {
       return (statusFilter == 'All' || issue.status == statusFilter) &&
@@ -348,31 +350,86 @@ class VoteProvider extends ChangeNotifier {
   final FirebaseFirestore _db;
   final AuthProvider auth;
   final Set<String> _voted = {};
-  int get votedCount => _voted.length;
+  final Map<String, bool> _votesChangedDuringLoad = {};
+  String? _voteUser;
+  bool _loading = false, _disposed = false;
+  Object? _loadError;
+  int _loadId = 0;
 
-  bool hasVoted(String issueId) => _voted.contains(issueId);
+  int get votedCount => _voteUser == auth.userId ? _voted.length : 0;
+  bool get loading => _voteUser == auth.userId && _loading;
+  Object? get loadError => _voteUser == auth.userId ? _loadError : null;
+  bool hasVoted(String issueId) =>
+      _voteUser == auth.userId && _voted.contains(issueId);
+
+  void _selectUser(String userId) {
+    if (_voteUser == userId) return;
+    _voteUser = userId;
+    _voted.clear();
+    _votesChangedDuringLoad.clear();
+    _loading = false;
+    _loadError = null;
+    _loadId++;
+  }
 
   Future<void> loadVotes() async {
     final userId = auth.userId;
-    if (userId.isEmpty) return;
-    _voted.clear();
+    if (userId.isEmpty || _disposed) return;
+    _selectUser(userId);
+    final loadId = ++_loadId;
+    _votesChangedDuringLoad.clear();
+    _loading = true;
+    _loadError = null;
     notifyListeners();
-    final snapshots = await _db
-        .collectionGroup('votes')
-        .where('userId', isEqualTo: userId)
-        .get();
-    if (auth.userId != userId) return;
-    _voted
-      ..clear()
-      ..addAll(snapshots.docs.map((doc) => doc.reference.parent.parent!.id));
-    notifyListeners();
+    bool isCurrent() =>
+        !_disposed && auth.userId == userId && loadId == _loadId;
+    try {
+      // The existing rules allow direct reads of your own vote document.
+      // Ignore duplicate reports, consistently with the community feed.
+      final issues = await _db
+          .collection('issues')
+          .where('duplicateOf', isEqualTo: '')
+          .get();
+      final voted = <String>{};
+      const batchSize = 12;
+      for (var start = 0; start < issues.docs.length; start += batchSize) {
+        if (!isCurrent()) return;
+        final batch = issues.docs.skip(start).take(batchSize);
+        final documents = await Future.wait(batch.map(
+            (issue) => issue.reference.collection('votes').doc(userId).get()));
+        for (final document in documents) {
+          if (document.exists) voted.add(document.reference.parent.parent!.id);
+        }
+      }
+      if (!isCurrent()) return;
+      for (final entry in _votesChangedDuringLoad.entries) {
+        if (entry.value) {
+          voted.add(entry.key);
+        } else {
+          voted.remove(entry.key);
+        }
+      }
+      _voted
+        ..clear()
+        ..addAll(voted);
+    } catch (error) {
+      if (isCurrent()) _loadError = error;
+    } finally {
+      if (isCurrent()) {
+        _loading = false;
+        _votesChangedDuringLoad.clear();
+        notifyListeners();
+      }
+    }
   }
 
   Future<void> toggle(String issueId) async {
-    final userId = auth.user!.uid;
+    final userId = auth.userId;
+    if (userId.isEmpty || _disposed) return;
+    _selectUser(userId);
     final issueRef = _db.collection('issues').doc(issueId);
     final voteRef = issueRef.collection('votes').doc(userId);
-    await _db.runTransaction((transaction) async {
+    final voted = await _db.runTransaction((transaction) async {
       final vote = await transaction.get(voteRef);
       final issue = await transaction.get(issueRef);
       if (!issue.exists) throw StateError('This issue no longer exists.');
@@ -382,16 +439,30 @@ class VoteProvider extends ChangeNotifier {
         transaction.update(issueRef, {
           'upvoteCount': count > 0 ? count - 1 : 0,
         });
+        return false;
       } else {
         transaction.set(voteRef, {
           'userId': userId,
           'createdAt': FieldValue.serverTimestamp(),
         });
         transaction.update(issueRef, {'upvoteCount': count + 1});
+        return true;
       }
     });
-    if (!_voted.add(issueId)) _voted.remove(issueId);
+    if (_disposed || auth.userId != userId || _voteUser != userId) return;
+    if (voted) {
+      _voted.add(issueId);
+    } else {
+      _voted.remove(issueId);
+    }
+    if (_loading) _votesChangedDuringLoad[issueId] = voted;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
 

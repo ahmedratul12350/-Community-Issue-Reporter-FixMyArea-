@@ -441,17 +441,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         onTap: () =>
                             _open('My Profile', const ProfileScreen())),
                     MenuCard(
-                        icon: auth.isAdmin
-                            ? Icons.admin_panel_settings
-                            : Icons.thumb_up,
-                        title: auth.isAdmin
-                            ? 'Admin Dashboard'
-                            : 'Supported Issues',
+                        icon: Icons.thumb_up,
+                        title: 'Supported Issues',
                         color: Colors.pink,
-                        onTap: () => auth.isAdmin
-                            ? _open('Admin Dashboard', const AdminScreen())
-                            : _open('Supported Issues',
-                                const SupportedIssuesScreen())),
+                        onTap: () => _open(
+                            'Supported Issues', const SupportedIssuesScreen())),
+                    if (auth.isAdmin)
+                      MenuCard(
+                        icon: Icons.admin_panel_settings,
+                        title: 'Admin Dashboard',
+                        color: Colors.deepPurpleAccent,
+                        onTap: () =>
+                            _open('Admin Dashboard', const AdminScreen()),
+                      ),
                     MenuCard(
                         icon: Icons.info,
                         title: 'About',
@@ -490,26 +492,44 @@ class SupportedIssuesScreen extends StatelessWidget {
   const SupportedIssuesScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final votes = context.watch<VoteProvider>();
-    final issues = context
-        .watch<IssueProvider>()
-        .issues
-        .where((issue) => votes.hasVoted(issue.id))
-        .toList();
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (issues.isEmpty)
-          const StateCard(
-              title: 'Your support starts here',
-              message: 'Upvote a neighborhood issue and it will appear here.',
-              icon: Icons.favorite_outline_rounded),
-        ...issues
-            .map((issue) => IssueCard(issue: issue, showStatusUnread: true)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: _supportedIssueCards(context),
+      );
+}
+
+List<Widget> _supportedIssueCards(BuildContext context) {
+  final votes = context.watch<VoteProvider>();
+  final feed = context.watch<IssueProvider>();
+  final supported = feed.visibleIssues
+      .where((issue) => votes.hasVoted(issue.id))
+      .toList()
+    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  final error = votes.loadError ?? feed.error;
+  return [
+    if (votes.loading || feed.loading)
+      const CityLoader(label: 'Loading your supported issues…')
+    else if (error != null)
+      StateCard(
+        title: 'Could not load supported issues',
+        message: friendlyFailure(error),
+        error: true,
+        icon: Icons.cloud_off_rounded,
+        action: 'Try again',
+        onAction: () async {
+          if (feed.error != null) await feed.refresh();
+          if (context.mounted) await votes.loadVotes();
+        },
+      )
+    else if (supported.isEmpty)
+      const StateCard(
+        title: 'Your support starts here',
+        message: 'Upvote a neighborhood issue and it will appear here.',
+        icon: Icons.favorite_outline_rounded,
+      ),
+    for (final issue in supported)
+      IssueCard(key: ValueKey(issue.id), issue: issue, showStatusUnread: true),
+  ];
 }
 
 class FeedScreen extends StatelessWidget {
@@ -1425,9 +1445,6 @@ class MyReportsScreen extends StatelessWidget {
         .where((issue) =>
             context.read<IssueProvider>().ownedIssueIds.contains(issue.id))
         .toList();
-    final supported = issues
-        .where((issue) => context.watch<VoteProvider>().hasVoted(issue.id))
-        .toList();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -1447,14 +1464,7 @@ class MyReportsScreen extends StatelessWidget {
             title: 'Issues you upvoted',
             icon: Icons.favorite_rounded,
             subtitle: 'Your voice helps good things move forward.'),
-        if (supported.isEmpty)
-          const StateCard(
-              title: 'Lend your support',
-              message:
-                  'Upvote an issue in the community feed to follow it here.',
-              icon: Icons.favorite_border_rounded),
-        ...supported
-            .map((issue) => IssueCard(issue: issue, showStatusUnread: true)),
+        ..._supportedIssueCards(context),
       ],
     );
   }
